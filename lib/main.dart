@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart'; // 导入 Dio 以处理异常
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart';
 import 'api/dio_client.dart';
 import 'models/task.dart';
 import 'models/supply.dart';
@@ -20,8 +19,12 @@ import 'supply_detail_screen.dart'; // 导入供给详情页
 import 'order_list_screen.dart'; // 导入订单列表页
 import 'call_screen.dart'; // 导入通话页面
 import 'chat_screen.dart'; // 导入 ChatScreen 以使用 RtmManager
+import 'services/stripe_payment_service.dart';
+import 'services/location_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await StripePaymentService.init();
   runApp(const MyApp());
 }
 
@@ -91,8 +94,19 @@ class MockAPI {
     }
   }
 
-  // 发布需求
-  static Future<void> publishTask(Task task, {File? coverFile}) async {
+  static String _extractErrorMessage(Object e, String fallback) {
+    if (e is DioException && e.response?.data != null) {
+      final data = e.response!.data;
+      if (data is Map && data['detail'] != null) {
+        return data['detail'].toString();
+      }
+      return data.toString();
+    }
+    return fallback;
+  }
+
+  // 发布需求 (返回成功状态和错误原因)
+  static Future<(bool, String?)> publishTask(Task task, {File? coverFile}) async {
     final dio = DioClient().dio;
     try {
       final formData = FormData.fromMap({
@@ -101,21 +115,21 @@ class MockAPI {
           'cover_file': await MultipartFile.fromFile(coverFile.path, filename: 'cover.jpg'),
       });
 
-      // 调用 /create 接口，is_consumer=true 代表发布需求
       final response = await dio.post(
         '/create',
         data: formData,
         queryParameters: {'is_consumer': true},
       );
-      // 3. 获得返回值，并 print 出来
       print("API响应 (Task): ${response.data}");
+      return (true, null);
     } catch (e) {
       print("API调用: 发布需求失败 -> $e");
+      return (false, _extractErrorMessage(e, '发布需求失败，请稍后重试'));
     }
   }
 
-  // 发布供给
-  static Future<void> publishSupply(Supply supply, {File? coverFile}) async {
+  // 发布供给 (返回成功状态和错误原因)
+  static Future<(bool, String?)> publishSupply(Supply supply, {File? coverFile}) async {
     final dio = DioClient().dio;
     try {
       final formData = FormData.fromMap({
@@ -124,16 +138,16 @@ class MockAPI {
           'cover_file': await MultipartFile.fromFile(coverFile.path, filename: 'cover.jpg'),
       });
 
-      // 调用 /create 接口，is_consumer=false 代表发布供给
       final response = await dio.post(
         '/create',
         data: formData,
         queryParameters: {'is_consumer': false},
       );
-      // 3. 获得返回值，并 print 出来
       print("API响应 (Supply): ${response.data}");
+      return (true, null);
     } catch (e) {
       print("API调用: 发布供给失败 -> $e");
+      return (false, _extractErrorMessage(e, '发布供给失败，请稍后重试'));
     }
   }
 
@@ -231,7 +245,7 @@ class MockAPI {
     }
   }
 
-  // 消费者创建 SetupIntent (获取 client_secret)
+  // 消费者创建 SetupIntent (获取 client_secret + ephemeral_key)
   static Future<SetupIntentResponse?> createStripeSetupIntent() async {
     final dio = DioClient().dio;
     try {
@@ -240,6 +254,20 @@ class MockAPI {
     } catch (e) {
       print("API调用: 创建Stripe SetupIntent失败 -> $e");
       return null;
+    }
+  }
+
+  // 绑卡完成后同步默认支付卡到后端
+  static Future<bool> syncStripePaymentMethods({String? paymentMethodId}) async {
+    final dio = DioClient().dio;
+    try {
+      await dio.post('/stripe/payment-methods/sync', data: {
+        if (paymentMethodId != null) 'payment_method_id': paymentMethodId,
+      });
+      return true;
+    } catch (e) {
+      print("API调用: 同步Stripe默认卡失败 -> $e");
+      return false;
     }
   }
 
@@ -282,44 +310,109 @@ class MockAPI {
     }
   }
 
-  // 接单 (供给者接受需求)
-  static Future<bool> acceptTask(int taskId) async {
+  // 接单 (供给者接受需求 - 方案 2A 静默预授权)
+  static Future<(bool, String?)> acceptTask(int taskId) async {
     final dio = DioClient().dio;
     try {
-      // POST /orders/task/{task_id}/accept
       final response = await dio.post('/orders/task/$taskId/accept');
       print("API响应 (Accept Task): ${response.data}");
-      return true;
+      return (true, null);
     } catch (e) {
       print("API调用: 接单失败 -> $e");
+      return (false, _extractErrorMessage(e, '接单失败，请重试'));
+    }
+  }
+
+  // 预订供给 (返回是否需要拉起 PaymentSheet 预授权)
+  static Future<BookSupplyResponse> bookSupply(int supplyId) async {
+    final dio = DioClient().dio;
+    try {
+      final response = await dio.post('/orders/supply/$supplyId/book');
+      print("API响应 (Book Supply): ${response.data}");
+      return BookSupplyResponse.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      print("API调用: 预订失败 -> $e");
+      return BookSupplyResponse(
+        success: false,
+        errorMessage: _extractErrorMessage(e, '预订失败，请重试'),
+      );
+    }
+  }
+
+  // Supply 预订 PaymentSheet 授权成功后确认订单
+  static Future<bool> confirmBookingAuth(int orderId) async {
+    final dio = DioClient().dio;
+    try {
+      await dio.post('/orders/$orderId/confirm-auth');
+      return true;
+    } catch (e) {
+      print("API调用: 确认预授权失败 -> $e");
       return false;
     }
   }
 
-  // 预订 (消费者预订供给)
-  static Future<bool> bookSupply(int supplyId) async {
+  // Supply 预订 PaymentSheet 取消后立即释放锁单
+  static Future<void> abortBooking(int orderId) async {
     final dio = DioClient().dio;
     try {
-      // POST /orders/supply/{supply_id}/book
-      final response = await dio.post('/orders/supply/$supplyId/book');
-      print("API响应 (Book Supply): ${response.data}");
-      return true;
+      await dio.post('/orders/$orderId/abort-booking');
     } catch (e) {
-      print("API调用: 预订失败 -> $e");
-      return false;
+      print("API调用: 释放锁单失败 -> $e");
+    }
+  }
+
+  // 获取取消订单的违约金预估
+  static Future<CancelPreviewResponse?> fetchCancelPreview(int orderId) async {
+    final dio = DioClient().dio;
+    try {
+      final response = await dio.get('/orders/$orderId/cancel-preview');
+      return CancelPreviewResponse.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      print("API调用: 获取取消违约金预估失败 -> $e");
+      return null;
     }
   }
 
   // 取消发布 (Task/Supply/Order)
-  static Future<bool> cancelEntry(int id, String type) async {
+  static Future<(bool, Map<String, dynamic>?, String?)> cancelEntryDetailed(int id, String type) async {
     final dio = DioClient().dio;
     try {
       final response = await dio.post('/cancel', data: {'id': id, 'type': type});
       print("API响应 (Cancel): ${response.data}");
-      return true;
+      return (true, response.data is Map<String, dynamic> ? response.data as Map<String, dynamic> : null, null);
     } catch (e) {
       print("API调用: 取消失败 -> $e");
-      return false;
+      return (false, null, _extractErrorMessage(e, '取消失败，请重试'));
+    }
+  }
+
+  // 兼容旧调用的取消方法
+  static Future<bool> cancelEntry(int id, String type) async {
+    final (ok, _, _) = await cancelEntryDetailed(id, type);
+    return ok;
+  }
+
+  // 消费者主动确认服务完成并立刻结算 (Capture + Transfer)
+  static Future<(bool, String?)> confirmOrderCompletion(int orderId) async {
+    final dio = DioClient().dio;
+    try {
+      await dio.post('/orders/$orderId/confirm');
+      return (true, null);
+    } catch (e) {
+      print("API调用: 确认完成失败 -> $e");
+      return (false, _extractErrorMessage(e, '确认结算失败，请重试'));
+    }
+  }
+
+  // 消费者在 24h 冷静期内发起止付申诉
+  static Future<(bool, String?)> disputeOrder(int orderId, String reason) async {
+    final dio = DioClient().dio;
+    try {
+      await dio.post('/orders/$orderId/dispute', data: {'reason': reason});
+      return (true, null);
+    } catch (e) {
+      print("API调用: 申诉止付失败 -> $e");
+      return (false, _extractErrorMessage(e, '提交申诉失败，请重试'));
     }
   }
 
@@ -444,24 +537,12 @@ class _MainScreenState extends State<MainScreen> {
       await storage.write(key: 'latitude', value: position.latitude.toString());
       await storage.write(key: 'longitude', value: position.longitude.toString());
 
-      // 逆地理编码 (保持与 ProfileScreen 逻辑一致，以便个人中心能直接读取)
-      try {
-        List<Placemark> placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
-        if (placemarks.isNotEmpty) {
-          final place = placemarks.first;
-          final province = place.administrativeArea ?? '';
-          final city = place.locality ?? '';
-          final district = place.subLocality ?? '';
-          
-          List<String> parts = [];
-          if (province.isNotEmpty) parts.add(province);
-          if (city.isNotEmpty && city != province) parts.add(city);
-          if (district.isNotEmpty) parts.add(district);
-          
-          String locationText = parts.isNotEmpty ? parts.join(' ') : (place.country ?? "未知位置");
-          await storage.write(key: 'location', value: locationText);
-        }
-      } catch (_) {}
+      // 逆地理编码 (与 ProfileScreen 共用三级降级策略，避免 iOS 模拟器只显示经纬度)
+      final locationText = await LocationService.resolveCityText(
+        position.latitude,
+        position.longitude,
+      );
+      await storage.write(key: 'location', value: locationText);
 
       // 获取位置后刷新列表，以便按距离排序
       _loadFeedData();
@@ -866,9 +947,9 @@ class _MainScreenState extends State<MainScreen> {
                           // 第三行：图标展示价格，评分，距离，时间
                           Row(
                             children: [
-                              // 价格
-                              Icon(Icons.attach_money, size: 12, color: Colors.orange),
-                              Text("${(item as dynamic).toJson()['price'] ?? '-'}", style: const TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.bold)),
+                              // 价格 (USD)
+                              const Icon(Icons.attach_money, size: 12, color: Colors.orange),
+                              Text(item.price.toStringAsFixed(2), style: const TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.bold)),
                               const SizedBox(width: 8),
                               // 评分
                               const Icon(Icons.star, size: 12, color: Colors.amber),
@@ -977,9 +1058,9 @@ class _MainScreenState extends State<MainScreen> {
                           // 第三行：价格 距离 时间
                           Row(
                             children: [
-                              // 价格 (预算)
-                              Icon(Icons.attach_money, size: 12, color: Colors.red),
-                              Text("${item.budget}", style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.bold)),
+                              // 价格 (预算 USD)
+                              const Icon(Icons.attach_money, size: 12, color: Colors.red),
+                              Text(item.budget.toStringAsFixed(2), style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.bold)),
                               const SizedBox(width: 8),
                               // 距离
                               Icon(Icons.location_on, size: 12, color: Colors.blue),

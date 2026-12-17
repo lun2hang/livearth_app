@@ -6,6 +6,7 @@ import 'date_time_picker.dart'; // 导入时间选择器
 import 'models/supply.dart';
 import 'main.dart'; // 导入 MockAPI
 import 'location_picker_screen.dart'; // 导入地点选择器
+import 'stripe_wallet_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class PublishSupplyScreen extends StatefulWidget {
@@ -20,7 +21,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
   final TextEditingController _bodyController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
 
-  // 0: 5分钟有效 (默认), 1: 设置有效时间
+  // 0: 1小时内有效 (默认), 1: 预约未来时间
   int _selectedDurationType = 0;
 
   // 封面与状态
@@ -28,9 +29,9 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
   bool _isPublishing = false;
   SelectedLocation? _selectedLocation;
 
-  // 时间状态管理
-  DateTime _startTime = DateTime.now();
-  late DateTime _endTime = _startTime.add(const Duration(minutes: 5));
+  // 时间状态管理 (预约模式默认 1 小时后开始，持续 30 分钟)
+  DateTime _startTime = DateTime.now().add(const Duration(hours: 1));
+  late DateTime _endTime = _startTime.add(const Duration(minutes: 30));
 
   @override
   void dispose() {
@@ -97,42 +98,89 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
   }
 
   Future<void> _handlePublish() async {
-    const storage = FlutterSecureStorage();
-    final userId = await storage.read(key: 'user_id') ?? "user_current";
-    
+    if (_isPublishing) return;
+
+    final price = double.tryParse(_priceController.text.trim()) ?? 0.0;
+    if (price < 1.0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('服务价格最低为 \$1.00 USD')),
+      );
+      return;
+    }
+
     setState(() => _isPublishing = true);
 
-    // 1. 将用户输入存储到 Supply 类型变量中
+    // 1. 发布供给前校验 Stripe Connect 收款账户是否已完成认证
+    final stripeStatus = await MockAPI.fetchStripeStatus();
+    if (mounted && stripeStatus != null && !stripeStatus.stripeConnectOnboarded) {
+      setState(() => _isPublishing = false);
+      final goOnboard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('需要设置收款账户'),
+          content: const Text('发布供给前请先完成 Stripe Connect 收款账户认证，以确保订单完成后能正常接收美元结算。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('稍后再说'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
+              child: const Text('去设置收款账户'),
+            ),
+          ],
+        ),
+      );
+      if (goOnboard == true && mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const StripeWalletScreen()),
+        );
+      }
+      return;
+    }
+
+    const storage = FlutterSecureStorage();
+    final userId = await storage.read(key: 'user_id') ?? "user_current";
+
+    // 2. 组装 Supply 数据 (快捷默认 1 小时内有效)
+    final nowUtc = DateTime.now().toUtc();
     final newSupply = Supply(
-      id: DateTime.now().millisecondsSinceEpoch, // 临时生成唯一ID
+      id: 0,
       userId: userId,
       title: _titleController.text.isEmpty ? "未命名供给" : _titleController.text,
       description: _bodyController.text,
-      lat: _selectedLocation?.lat ?? 35.6595, // 默认或地图选中经纬度
+      lat: _selectedLocation?.lat ?? 35.6595,
       lng: _selectedLocation?.lng ?? 139.7005,
       addressText: _selectedLocation?.addressText,
       placeId: _selectedLocation?.placeId,
       formattedAddress: _selectedLocation?.formattedAddress,
-      rating: 5.0, // 初始评分
-      price: double.tryParse(_priceController.text) ?? 0.0,
-      status: "active",
-      createdAt: DateTime.now().toUtc().toIso8601String(),
-      // 如果是默认5分钟，则动态计算；否则使用选择的时间
-      validFrom: _selectedDurationType == 0 
-          ? DateTime.now().toUtc().toIso8601String() 
+      rating: 5.0,
+      price: price,
+      status: "created",
+      createdAt: nowUtc.toIso8601String(),
+      validFrom: _selectedDurationType == 0
+          ? nowUtc.toIso8601String()
           : _startTime.toUtc().toIso8601String(),
-      validTo: _selectedDurationType == 0 
-          ? DateTime.now().add(const Duration(minutes: 5)).toUtc().toIso8601String() 
+      validTo: _selectedDurationType == 0
+          ? nowUtc.add(const Duration(hours: 1)).toIso8601String()
           : _endTime.toUtc().toIso8601String(),
     );
 
-    // 2. 通过 Dio 真实调用 FastAPI
-    await MockAPI.publishSupply(newSupply, coverFile: _coverImage);
+    // 3. 调用后端创建接口
+    final (ok, errMsg) = await MockAPI.publishSupply(newSupply, coverFile: _coverImage);
 
-    // 返回首页
     if (mounted) {
       setState(() => _isPublishing = false);
-      Navigator.pop(context);
+      if (ok) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('供给发布成功')));
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errMsg ?? '发布供给失败，请重试'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -213,7 +261,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         style: const TextStyle(fontSize: 16),
                         decoration: InputDecoration(
-                          hintText: '服务价格',
+                          hintText: '服务价格 (USD，最低 \$1.00)',
                           hintStyle: TextStyle(color: Colors.grey[400]),
                           border: InputBorder.none,
                           isDense: true,
@@ -279,21 +327,21 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
               ),
               const Divider(),
 
-              // 时效选项
+              // 时效选项 (默认 1 小时内有效)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8.0),
                 child: Row(
                   children: [
                     const Text("有效时间：", style: TextStyle(fontSize: 16)),
                     const SizedBox(width: 8),
-                    _buildDurationOption(0, "5分钟内有效"),
+                    _buildDurationOption(0, "1小时内有效"),
                     const SizedBox(width: 12),
                     _buildDurationOption(1, "预约未来时间"),
                   ],
                 ),
               ),
 
-              // 自定义时间选择器
+              // 自定义时间选择器 (最短 15 分钟)
               if (_selectedDurationType == 1) ...[
                 const SizedBox(height: 8),
                 Row(
@@ -301,10 +349,9 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                     _buildTimeBox("开始", _startTime, (newTime) {
                       setState(() {
                         _startTime = newTime;
-                        // 保证结束时间至少比开始时间晚5分钟
-                        final minEndTime = _startTime.add(const Duration(minutes: 5));
+                        final minEndTime = _startTime.add(const Duration(minutes: 15));
                         if (_endTime.isBefore(minEndTime)) {
-                          _endTime = minEndTime;
+                          _endTime = _startTime.add(const Duration(minutes: 30));
                         }
                       });
                     }, minimumDate: DateTime.now()),
@@ -316,7 +363,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                       setState(() {
                         _endTime = newTime;
                       });
-                    }, minimumDate: _startTime.add(const Duration(minutes: 5))),
+                    }, minimumDate: _startTime.add(const Duration(minutes: 15))),
                   ],
                 ),
                 const SizedBox(height: 8),

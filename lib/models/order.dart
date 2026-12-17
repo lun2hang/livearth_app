@@ -23,7 +23,17 @@ class OrderWithDetails {
   final int? taskId;
   final int? supplyId;
   final double amount;
+  final String currency;
+  final int amountCents;
+  final int capturedAmountCents;
+  final int platformFeeCents;
+  final int providerPayoutCents;
   final String status;
+  final String paymentStatus;
+  final String transferStatus;
+  final int liveDurationSeconds;
+  final String? settlementDueAt;
+  final String? disputeReason;
   final String createdAt;
   final String? startTime;
 
@@ -34,12 +44,23 @@ class OrderWithDetails {
     this.taskId,
     this.supplyId,
     required this.amount,
+    this.currency = 'usd',
+    this.amountCents = 0,
+    this.capturedAmountCents = 0,
+    this.platformFeeCents = 0,
+    this.providerPayoutCents = 0,
     required this.status,
+    this.paymentStatus = 'unpaid',
+    this.transferStatus = 'none',
+    this.liveDurationSeconds = 0,
+    this.settlementDueAt,
+    this.disputeReason,
     required this.createdAt,
     this.startTime,
   });
 
   factory OrderWithDetails.fromJson(Map<String, dynamic> json) {
+    final amountVal = (json['amount'] as num).toDouble();
     return OrderWithDetails(
       id: json['id'] as int,
       consumer: json['consumer'] != null
@@ -50,8 +71,18 @@ class OrderWithDetails {
           : UserInfo(id: "unknown", username: "未知用户"),
       taskId: json['task_id'] as int?,
       supplyId: json['supply_id'] as int?,
-      amount: (json['amount'] as num).toDouble(),
+      amount: amountVal,
+      currency: json['currency'] as String? ?? 'usd',
+      amountCents: (json['amount_cents'] as num?)?.toInt() ?? (amountVal * 100).round(),
+      capturedAmountCents: (json['captured_amount_cents'] as num?)?.toInt() ?? 0,
+      platformFeeCents: (json['platform_fee_cents'] as num?)?.toInt() ?? 0,
+      providerPayoutCents: (json['provider_payout_cents'] as num?)?.toInt() ?? 0,
       status: json['status'] as String,
+      paymentStatus: json['payment_status'] as String? ?? 'unpaid',
+      transferStatus: json['transfer_status'] as String? ?? 'none',
+      liveDurationSeconds: (json['live_duration_seconds'] as num?)?.toInt() ?? 0,
+      settlementDueAt: json['settlement_due_at'] as String?,
+      disputeReason: json['dispute_reason'] as String?,
       createdAt: json['created_at'] as String,
       startTime: json['start_time'] as String?,
     );

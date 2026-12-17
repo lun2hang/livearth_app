@@ -93,11 +93,11 @@ class _OrderListScreenState extends State<OrderListScreen> {
                 Row(
                   children: [
                     const Icon(Icons.attach_money, size: 16, color: Colors.red),
-                    Text("${order.amount}", style: const TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.bold)),
+                    Text(order.amount.toStringAsFixed(2), style: const TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.bold)),
                     const SizedBox(width: 12),
                     Icon(_getStatusIcon(order.status), size: 16, color: _getStatusColor(order.status)),
                     const SizedBox(width: 4),
-                    Text(order.status, style: TextStyle(fontSize: 13, color: _getStatusColor(order.status), fontWeight: FontWeight.bold)),
+                    Text(_getStatusLabel(order.status), style: TextStyle(fontSize: 13, color: _getStatusColor(order.status), fontWeight: FontWeight.bold)),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -140,16 +140,46 @@ class _OrderListScreenState extends State<OrderListScreen> {
     }
   }
 
+  String _getStatusLabel(String status) {
+    switch (status) {
+      case 'matched':
+        return '已匹配';
+      case 'live_start':
+        return '通话中';
+      case 'live_end':
+        return '待重连/确认';
+      case 'pending_settlement':
+        return '待结算(24h)';
+      case 'paid':
+      case 'paied':
+        return '已结算';
+      case 'disputed':
+        return '申诉止付中';
+      case 'canceled':
+        return '已取消';
+      case 'timeout':
+        return '已超时';
+      default:
+        return status;
+    }
+  }
+
   Color _getStatusColor(String status) {
     switch (status) {
       case 'created':
       case 'matched':
-        return Colors.green;
-      case 'completed':
+      case 'live_start':
         return Colors.blue;
+      case 'paid':
+      case 'paied':
+      case 'completed':
+        return Colors.green;
+      case 'pending_settlement':
+        return Colors.orange;
       case 'canceled':
         return Colors.grey;
       case 'timeout':
+      case 'disputed':
         return Colors.red;
       default:
         return Colors.orange;
@@ -161,8 +191,16 @@ class _OrderListScreenState extends State<OrderListScreen> {
       case 'created':
       case 'matched':
         return Icons.check_circle_outline;
+      case 'live_start':
+        return Icons.videocam;
+      case 'pending_settlement':
+        return Icons.hourglass_bottom;
+      case 'paid':
+      case 'paied':
       case 'completed':
         return Icons.task_alt;
+      case 'disputed':
+        return Icons.gavel_outlined;
       case 'canceled':
         return Icons.cancel_outlined;
       case 'timeout':

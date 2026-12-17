@@ -4,7 +4,6 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -17,6 +16,7 @@ import 'stripe_wallet_screen.dart'; // 导入 Stripe 支付与收款设置页面
 import 'main.dart'; // 导入 MockAPI
 import 'order_list_screen.dart'; // 导入订单列表页面
 import 'chat_screen.dart'; // 导入 RtmManager
+import 'services/location_service.dart';
 
 /// 用户中心页面 (未登录状态)
 class ProfileScreen extends StatefulWidget {
@@ -383,32 +383,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await _storage.write(key: 'latitude', value: position.latitude.toString());
       await _storage.write(key: 'longitude', value: position.longitude.toString());
 
-      String locationText;
-      try {
-        // 尝试逆地理编码 (经纬度 -> 城市名)
-        List<Placemark> placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
-        if (placemarks.isNotEmpty) {
-          final place = placemarks.first;
-          
-          final province = place.administrativeArea ?? '';
-          final city = place.locality ?? '';
-          final district = place.subLocality ?? '';
-
-          // 拼接显示：省 + 市 + 区
-          // 逻辑：如果城市名与省名相同（如直辖市），则不重复显示城市名
-          List<String> parts = [];
-          if (province.isNotEmpty) parts.add(province);
-          if (city.isNotEmpty && city != province) parts.add(city);
-          if (district.isNotEmpty) parts.add(district);
-          
-          locationText = parts.isNotEmpty ? parts.join(' ') : (place.country ?? "未知位置");
-        } else {
-          locationText = "未知位置";
-        }
-      } catch (e) {
-        // 如果解析失败（常见于模拟器或网络不佳），兜底显示经纬度
-        locationText = "${position.latitude.toStringAsFixed(2)}, ${position.longitude.toStringAsFixed(2)}";
-      }
+      // 逆地理编码 (原生优先，失败自动降级到 Google Geocoding / Nominatim)
+      final locationText = await LocationService.resolveCityText(
+        position.latitude,
+        position.longitude,
+      );
       
       await _storage.write(key: 'location', value: locationText);
       if (mounted) setState(() => _location = locationText);

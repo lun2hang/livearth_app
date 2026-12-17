@@ -271,7 +271,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          "¥${_task.budget}",
+                          "\$${_task.budget.toStringAsFixed(2)}",
                           style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -365,54 +365,65 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Widget _buildProviderButton() {
     return ElevatedButton(
-      onPressed: () async {
-        // 先检查当前供给者的 Stripe Connect 收款账户绑定状态
-        final stripeStatus = await MockAPI.fetchStripeStatus();
-        if (mounted && stripeStatus != null && !stripeStatus.stripeConnectOnboarded) {
-          final goOnboard = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('需要设置收款账户'),
-              content: const Text('根据合规要求，接单前请先设置您的 Stripe Connect 收款账户，以确保服务完成后能正常接收转账。'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('稍后再说'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
-                  child: const Text('去设置收款账户'),
-                ),
-              ],
-            ),
-          );
-          if (goOnboard == true && mounted) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const StripeWalletScreen()),
-            );
-          }
-          return;
-        }
+      onPressed: _isLoading
+          ? null
+          : () async {
+              setState(() => _isLoading = true);
+              // 先检查当前供给者的 Stripe Connect 收款账户绑定状态
+              final stripeStatus = await MockAPI.fetchStripeStatus();
+              if (mounted && stripeStatus != null && !stripeStatus.stripeConnectOnboarded) {
+                setState(() => _isLoading = false);
+                final goOnboard = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('需要设置收款账户'),
+                    content: const Text('根据合规要求，接单前请先设置您的 Stripe Connect 收款账户，以确保服务完成后能正常接收美元结算。'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('稍后再说'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
+                        child: const Text('去设置收款账户'),
+                      ),
+                    ],
+                  ),
+                );
+                if (goOnboard == true && mounted) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const StripeWalletScreen()),
+                  );
+                }
+                return;
+              }
 
-        final success = await MockAPI.acceptTask(_task.id);
-        if (mounted) {
-          if (success) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('接单成功！')));
-            Navigator.pop(context);
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('接单失败，请重试')));
-          }
-        }
-      },
+              final (success, errMsg) = await MockAPI.acceptTask(_task.id);
+              if (mounted) {
+                setState(() => _isLoading = false);
+                if (success) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('接单成功！买家资金已预授权冻结'), backgroundColor: Colors.green),
+                  );
+                  Navigator.pop(context);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(errMsg ?? '接单失败，请重试'), backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         minimumSize: const Size(double.infinity, 48),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      child: const Text('立即接单', style: TextStyle(fontSize: 16)),
+      child: _isLoading
+          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+          : const Text('立即接单', style: TextStyle(fontSize: 16)),
     );
   }
 

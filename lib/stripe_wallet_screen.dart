@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'models/stripe_model.dart';
+import 'services/stripe_payment_service.dart';
 import 'main.dart'; // 导入 MockAPI
 
 class StripeWalletScreen extends StatefulWidget {
@@ -10,7 +11,7 @@ class StripeWalletScreen extends StatefulWidget {
   State<StripeWalletScreen> createState() => _StripeWalletScreenState();
 }
 
-class _StripeWalletScreenState extends State<StripeWalletScreen> {
+class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBindingObserver {
   StripeStatusResponse? _status;
   bool _isLoading = true;
   bool _isActionLoading = false;
@@ -18,7 +19,22 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 从外部浏览器完成 Stripe Connect 认证切回 App 时自动刷新最新状态
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadStatus();
+    }
   }
 
   Future<void> _loadStatus() async {
@@ -33,26 +49,27 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> {
 
   Future<void> _handleSetupPaymentCard() async {
     setState(() => _isActionLoading = true);
-    final res = await MockAPI.createStripeSetupIntent();
-    setState(() => _isActionLoading = false);
-
-    if (!mounted) return;
-    if (res != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已成功发起绑卡。正式环境下将拉起 Stripe 原生支付组件。')),
-      );
-      _loadStatus();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('网络连接异常，请重试')),
-      );
+    final result = await StripePaymentService.setupPaymentCard();
+    if (mounted) {
+      setState(() => _isActionLoading = false);
+      if (!result.canceled && result.message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message!),
+            backgroundColor: result.success ? Colors.green : Colors.red,
+          ),
+        );
+      }
+      if (result.success) {
+        await _loadStatus();
+      }
     }
   }
 
   Future<void> _handleConnectPayoutOnboarding() async {
     setState(() => _isActionLoading = true);
     final res = await MockAPI.createStripeConnectAccountLink();
-    setState(() => _isActionLoading = false);
+    if (mounted) setState(() => _isActionLoading = false);
 
     if (!mounted) return;
     if (res != null && res.url.isNotEmpty) {
@@ -73,160 +90,200 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> {
       }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('生成收款账户链接失败，请重试')),
+        const SnackBar(content: Text('生成收款账户链接失败，请确认 Stripe Connect 已开启')),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasCard = _status?.hasPaymentMethod == true;
+    final formattedCard = _status?.formattedCard;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('支付与收款设置'),
+        title: const Text('支付与收款设置 (USD)'),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: '刷新状态',
+            onPressed: _loadStatus,
+          ),
+        ],
       ),
       backgroundColor: Colors.grey[100],
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. 付款方式 (Consumer Payment Card)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.withOpacity(0.1),
-                                shape: BoxShape.circle,
+          : RefreshIndicator(
+              onRefresh: _loadStatus,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. 付款方式 (Consumer Payment Card)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.withOpacity(0.1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.credit_card_outlined, color: Colors.blue, size: 20),
                               ),
-                              child: const Icon(Icons.credit_card_outlined, color: Colors.blue, size: 20),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text('付款方式', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: _status?.hasCustomerId == true ? Colors.green.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                _status?.hasCustomerId == true ? '已绑定' : '未绑定',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: _status?.hasCustomerId == true ? Colors.green : Colors.grey[700],
+                              const SizedBox(width: 12),
+                              const Text('付款方式', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: hasCard ? Colors.green.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  hasCard ? '已绑定' : '未绑定',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: hasCard ? Colors.green : Colors.grey[700],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '用于发布需求与预订供给时的预授权冻结与服务结算。',
-                          style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _isActionLoading ? null : _handleSetupPaymentCard,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                            child: Text(_status?.hasCustomerId == true ? '更换支付卡' : '绑定支付卡', style: const TextStyle(fontSize: 15)),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 2. 收款账户 (Provider Stripe Connect)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
+                          const SizedBox(height: 12),
+                          if (formattedCard != null) ...[
                             Container(
-                              padding: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
-                                color: Colors.orange.withOpacity(0.1),
-                                shape: BoxShape.circle,
+                                color: Colors.blue.shade50,
+                                borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Icon(Icons.account_balance_wallet_outlined, color: Colors.orange, size: 20),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.verified_user, size: 16, color: Colors.blue),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '默认卡片：$formattedCard',
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blue),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(width: 12),
-                            const Text('收款账户', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                            const Spacer(),
-                            _buildConnectStatusBadge(),
+                            const SizedBox(height: 10),
                           ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '用于接收接单完成后的收益转账。由 Stripe 安全托管身份认证与资金结算。',
-                          style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _isActionLoading ? null : _handleConnectPayoutOnboarding,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                            child: Text(
-                              _status?.stripeConnectOnboarded == true ? '管理收款账户' : '设置收款账户',
-                              style: const TextStyle(fontSize: 15),
+                          Text(
+                            '用于发布需求与预订供给时的美元（USD）预授权冻结与服务结算。服务达标结束后进入 24 小时冷静期，确认无争议后自动扣款。',
+                            style: TextStyle(fontSize: 13, color: Colors.grey[600], height: 1.4),
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _isActionLoading ? null : _handleSetupPaymentCard,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.blue,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              child: _isActionLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                    )
+                                  : Text(hasCard ? '更换支付卡' : '绑定支付卡', style: const TextStyle(fontSize: 15)),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+
+                    // 2. 收款账户 (Provider Stripe Connect)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.orange.withOpacity(0.1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.account_balance_wallet_outlined, color: Colors.orange, size: 20),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text('收款账户', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                              const Spacer(),
+                              _buildConnectStatusBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '用于接收服务完成结算及违约赔付（平台收取 5% 服务费）。由 Stripe Express 安全托管身份认证与美元结算。',
+                            style: TextStyle(fontSize: 13, color: Colors.grey[600], height: 1.4),
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _isActionLoading ? null : _handleConnectPayoutOnboarding,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.orange,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              child: Text(
+                                _status?.stripeConnectOnboarded == true ? '管理收款账户' : '设置收款账户',
+                                style: const TextStyle(fontSize: 15),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
     );
@@ -237,14 +294,14 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-        child: const Text('已绑定', style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
+        child: const Text('已认证', style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
       );
     }
     if (_status?.hasConnectAccount == true) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-        child: Text('待认证', style: TextStyle(color: Colors.amber[800], fontSize: 12, fontWeight: FontWeight.bold)),
+        child: Text('待完成认证', style: TextStyle(color: Colors.amber[800], fontSize: 12, fontWeight: FontWeight.bold)),
       );
     }
     return Container(

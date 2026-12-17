@@ -215,8 +215,8 @@ class _SearchScreenState extends State<SearchScreen> {
                         // 第三行：图标展示价格，评分，距离，时间
                         Row(
                           children: [
-                            Icon(Icons.attach_money, size: 12, color: Colors.orange),
-                            Text("${(item as dynamic).toJson()['price'] ?? '-'}", style: const TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.bold)),
+                            const Icon(Icons.attach_money, size: 12, color: Colors.orange),
+                            Text(item.price.toStringAsFixed(2), style: const TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.bold)),
                             const SizedBox(width: 8),
                             const Icon(Icons.star, size: 12, color: Colors.amber),
                             Text("${item.rating}", style: TextStyle(fontSize: 12, color: Colors.grey[700])),
@@ -317,8 +317,8 @@ class _SearchScreenState extends State<SearchScreen> {
                         Row(
                           children: [
                             // 价格 (预算)
-                            Icon(Icons.attach_money, size: 12, color: Colors.red),
-                            Text("${item.budget}", style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.bold)),
+                            const Icon(Icons.attach_money, size: 12, color: Colors.red),
+                            Text(item.budget.toStringAsFixed(2), style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.bold)),
                             const SizedBox(width: 8),
                             // 距离
                             Icon(Icons.location_on, size: 12, color: Colors.blue),

@@ -6,6 +6,7 @@ import 'date_time_picker.dart'; // 导入时间选择器
 import 'models/task.dart';
 import 'main.dart'; // 导入 MockAPI
 import 'location_picker_screen.dart'; // 导入地点选择器
+import 'services/stripe_payment_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class PublishTaskScreen extends StatefulWidget {
@@ -20,7 +21,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
   final TextEditingController _bodyController = TextEditingController();
   final TextEditingController _budgetController = TextEditingController();
 
-  // 0: 5分钟有效 (默认), 1: 设置有效时间
+  // 0: 1小时内有效 (默认), 1: 预约未来时间
   int _selectedDurationType = 0;
   
   // 封面与状态
@@ -28,9 +29,9 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
   bool _isPublishing = false;
   SelectedLocation? _selectedLocation;
 
-  // 时间状态管理
-  DateTime _startTime = DateTime.now();
-  late DateTime _endTime = _startTime.add(const Duration(minutes: 5));
+  // 时间状态管理 (预约模式默认 1 小时后开始，持续 30 分钟)
+  DateTime _startTime = DateTime.now().add(const Duration(hours: 1));
+  late DateTime _endTime = _startTime.add(const Duration(minutes: 30));
 
   @override
   void dispose() {
@@ -97,41 +98,94 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
   }
 
   Future<void> _handlePublish() async {
-    const storage = FlutterSecureStorage();
-    final userId = await storage.read(key: 'user_id') ?? "user_current";
-    
+    if (_isPublishing) return;
+
+    final budget = double.tryParse(_budgetController.text.trim()) ?? 0.0;
+    if (budget < 1.0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('需求预算最低为 \$1.00 USD')),
+      );
+      return;
+    }
+
     setState(() => _isPublishing = true);
 
-    // 1. 将用户输入存储到 Task 类型变量中
+    // 1. 方案 2A: 发布需求前校验是否已绑定支付卡，未绑卡则引导用原生 PaymentSheet 绑卡
+    final stripeStatus = await MockAPI.fetchStripeStatus();
+    if (mounted && stripeStatus != null && !stripeStatus.hasPaymentMethod) {
+      setState(() => _isPublishing = false);
+      final goBind = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('需要先绑定支付卡'),
+          content: const Text('发布需求前需先绑定一张可用支付卡（发布时不会扣费，仅在供给者接单时预授权冻结金额）。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('稍后再说'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
+              child: const Text('立即绑卡'),
+            ),
+          ],
+        ),
+      );
+      if (goBind != true || !mounted) return;
+
+      setState(() => _isPublishing = true);
+      final bindRes = await StripePaymentService.setupPaymentCard();
+      if (!mounted) return;
+      if (!bindRes.success) {
+        setState(() => _isPublishing = false);
+        if (!bindRes.canceled && bindRes.message != null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(bindRes.message!)));
+        }
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('绑卡成功，正在发布需求...')));
+    }
+
+    const storage = FlutterSecureStorage();
+    final userId = await storage.read(key: 'user_id') ?? "user_current";
+
+    // 2. 组装 Task 数据 (快捷默认 1 小时内有效)
+    final nowUtc = DateTime.now().toUtc();
     final newTask = Task(
-      id: DateTime.now().millisecondsSinceEpoch, // 临时生成唯一ID
+      id: 0,
       userId: userId,
       title: _titleController.text.isEmpty ? "未命名需求" : _titleController.text,
       description: _bodyController.text,
-      lat: _selectedLocation?.lat ?? 35.6595, // 默认或地图选中经纬度
+      lat: _selectedLocation?.lat ?? 35.6595,
       lng: _selectedLocation?.lng ?? 139.7005,
       addressText: _selectedLocation?.addressText,
       placeId: _selectedLocation?.placeId,
       formattedAddress: _selectedLocation?.formattedAddress,
-      budget: double.tryParse(_budgetController.text) ?? 0.0,
-      status: "pending",
-      createdAt: DateTime.now().toUtc().toIso8601String(),
-      // 如果是默认5分钟，则动态计算；否则使用选择的时间
-      validFrom: _selectedDurationType == 0 
-          ? DateTime.now().toUtc().toIso8601String() 
+      budget: budget,
+      status: "created",
+      createdAt: nowUtc.toIso8601String(),
+      validFrom: _selectedDurationType == 0
+          ? nowUtc.toIso8601String()
           : _startTime.toUtc().toIso8601String(),
-      validTo: _selectedDurationType == 0 
-          ? DateTime.now().add(const Duration(minutes: 5)).toUtc().toIso8601String() 
+      validTo: _selectedDurationType == 0
+          ? nowUtc.add(const Duration(hours: 1)).toIso8601String()
           : _endTime.toUtc().toIso8601String(),
     );
 
-    // 2. 通过 Dio 真实调用 FastAPI
-    await MockAPI.publishTask(newTask, coverFile: _coverImage);
+    // 3. 调用后端创建接口
+    final (ok, errMsg) = await MockAPI.publishTask(newTask, coverFile: _coverImage);
 
-    // 返回首页
     if (mounted) {
       setState(() => _isPublishing = false);
-      Navigator.pop(context);
+      if (ok) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('需求发布成功')));
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errMsg ?? '发布需求失败，请重试'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -212,7 +266,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         style: const TextStyle(fontSize: 16),
                         decoration: InputDecoration(
-                          hintText: '悬赏预算',
+                          hintText: '悬赏预算 (USD，最低 \$1.00)',
                           hintStyle: TextStyle(color: Colors.grey[400]),
                           border: InputBorder.none,
                           isDense: true,
@@ -278,21 +332,21 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
               ),
               const Divider(),
 
-              // [需求 3] 2个互斥的选项，默认选中5分钟有效
+              // [需求 3] 2个互斥的选项，默认选中 1 小时内有效
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8.0),
                 child: Row(
                   children: [
                     const Text("有效时间：", style: TextStyle(fontSize: 16)),
                     const SizedBox(width: 8),
-                    _buildDurationOption(0, "5分钟内有效"),
+                    _buildDurationOption(0, "1小时内有效"),
                     const SizedBox(width: 12),
                     _buildDurationOption(1, "预约未来时间"),
                   ],
                 ),
               ),
               
-              // [需求 1 & 2] 如果选中"设置有效时间"，显示开始和结束时间选择器
+              // [需求 1 & 2] 如果选中"预约未来时间"，显示开始和结束时间选择器 (最短 15 分钟)
               if (_selectedDurationType == 1) ...[
                 const SizedBox(height: 8),
                 Row(
@@ -300,10 +354,9 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                     _buildTimeBox("开始", _startTime, (newTime) {
                       setState(() {
                         _startTime = newTime;
-                        // 保证结束时间至少比开始时间晚5分钟
-                        final minEndTime = _startTime.add(const Duration(minutes: 5));
+                        final minEndTime = _startTime.add(const Duration(minutes: 15));
                         if (_endTime.isBefore(minEndTime)) {
-                          _endTime = minEndTime;
+                          _endTime = _startTime.add(const Duration(minutes: 30));
                         }
                       });
                     }, minimumDate: DateTime.now()),
@@ -315,7 +368,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                       setState(() {
                         _endTime = newTime;
                       });
-                    }, minimumDate: _startTime.add(const Duration(minutes: 5))),
+                    }, minimumDate: _startTime.add(const Duration(minutes: 15))),
                   ],
                 ),
                 const SizedBox(height: 8),

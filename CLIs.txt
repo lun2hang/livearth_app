@@ -2,6 +2,23 @@ open -a DeviceHub
 flutter devices
 flutter run
 
+APP未关闭
+# 终端 1：挂载到 iPhone 17
+cd livearth_app && flutter attach -d 70EF8774-5F79-4BF0-AF46-CBF7C62EAB71
+
+# 终端 2：挂载到 iPhone 18 Pro
+cd livearth_app && flutter attach -d 046D6339-5490-4075-B25C-070B18CD3904
+
+APP被关闭
+# iPhone 17
+cd livearth_app && flutter run -d 70EF8774-5F79-4BF0-AF46-CBF7C62EAB71 --use-application-binary=build/ios/iphonesimulator/Runner.app
+
+# iPhone 18 Pro
+cd livearth_app && flutter run -d 046D6339-5490-4075-B25C-070B18CD3904 --use-application-binary=build/ios/iphonesimulator/Runner.app
+
+stripe 测试卡号
+https://docs.stripe.com/testing
+
 bundleID
 com.example.livearthApp
 
