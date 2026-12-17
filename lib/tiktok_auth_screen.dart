@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'l10n/app_lang.dart';
 
 /// 模拟TikTok第三方授权的页面
 class TikTokAuthScreen extends StatelessWidget {
@@ -38,17 +39,17 @@ class TikTokAuthScreen extends StatelessWidget {
             // 顶部Logo和标题
             const Icon(Icons.music_note, size: 48, color: Colors.black),
             const SizedBox(height: 16),
-            const Text(
-              'Livearth 想要访问你的 TikTok 账号',
+            Text(
+              context.tr('Livearth 想要访问你的 TikTok 账号', 'Livearth wants to access your TikTok account'),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              '这会将你的 TikTok 账号与 Livearth 连接。',
+              context.tr('这会将你的 TikTok 账号与 Livearth 连接。', 'This will link your TikTok account with Livearth.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -59,14 +60,14 @@ class TikTokAuthScreen extends StatelessWidget {
             const Divider(),
             const SizedBox(height: 16),
             // 权限列表
-            const Text(
-              '此应用将能够：',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            Text(
+              context.tr('此应用将能够：', 'This app will be able to:'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             const SizedBox(height: 12),
-            const ListTile(
-              leading: Icon(Icons.check_circle, color: Colors.green),
-              title: Text('访问你的公开信息'),
+            ListTile(
+              leading: const Icon(Icons.check_circle, color: Colors.green),
+              title: Text(context.tr('访问你的公开信息', 'Access your public profile')),
               dense: true,
             ),
             const Spacer(), // 将按钮推到底部
@@ -81,13 +82,13 @@ class TikTokAuthScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text('授权', style: TextStyle(fontSize: 16)),
+              child: Text(context.tr('授权', 'Authorize'), style: const TextStyle(fontSize: 16)),
             ),
             const SizedBox(height: 12),
             TextButton(
               onPressed: () => _onCancel(context),
               child: Text(
-                '取消',
+                context.tr('取消', 'Cancel'),
                 style: TextStyle(color: Colors.grey[700], fontSize: 16),
               ),
             ),

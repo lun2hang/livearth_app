@@ -8,6 +8,7 @@ import 'main.dart'; // 导入 MockAPI
 import 'location_picker_screen.dart'; // 导入地点选择器
 import 'services/stripe_payment_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'l10n/app_lang.dart';
 
 class PublishTaskScreen extends StatefulWidget {
   const PublishTaskScreen({super.key});
@@ -50,7 +51,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('从相册选择'),
+              title: Text(context.tr('从相册选择', 'Choose from Photos')),
               onTap: () {
                 Navigator.of(context).pop();
                 _pickAndCropImage(ImageSource.gallery);
@@ -58,7 +59,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('拍照'),
+              title: Text(context.tr('拍照', 'Take Photo')),
               onTap: () {
                 Navigator.of(context).pop();
                 _pickAndCropImage(ImageSource.camera);
@@ -85,8 +86,8 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
         compressFormat: ImageCompressFormat.jpg,
         compressQuality: 80,
         uiSettings: [
-          AndroidUiSettings(toolbarTitle: '裁剪封面', toolbarColor: Colors.blue, toolbarWidgetColor: Colors.white, initAspectRatio: CropAspectRatioPreset.ratio16x9, lockAspectRatio: true),
-          IOSUiSettings(title: '裁剪封面', aspectRatioLockEnabled: true, resetAspectRatioEnabled: false),
+          AndroidUiSettings(toolbarTitle: AppLang.tr('裁剪封面', 'Crop Cover'), toolbarColor: Colors.blue, toolbarWidgetColor: Colors.white, initAspectRatio: CropAspectRatioPreset.ratio16x9, lockAspectRatio: true),
+          IOSUiSettings(title: AppLang.tr('裁剪封面', 'Crop Cover'), aspectRatioLockEnabled: true, resetAspectRatioEnabled: false),
         ],
       );
 
@@ -103,7 +104,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
     final budget = double.tryParse(_budgetController.text.trim()) ?? 0.0;
     if (budget < 1.0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('需求预算最低为 \$1.00 USD')),
+        SnackBar(content: Text(context.tr('需求预算最低为 \$1.00 USD', 'Minimum budget is \$1.00 USD'))),
       );
       return;
     }
@@ -117,17 +118,22 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
       final goBind = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('需要先绑定支付卡'),
-          content: const Text('发布需求前需先绑定一张可用支付卡（发布时不会扣费，仅在供给者接单时预授权冻结金额）。'),
+          title: Text(ctx.tr('需要先绑定支付卡', 'Payment Card Required')),
+          content: Text(
+            ctx.tr(
+              '发布需求前需先绑定一张可用支付卡（发布时不会扣费，仅在供给者接单时预授权冻结金额）。',
+              'Please link a payment card before posting a request. You will not be charged until a host accepts.',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('稍后再说'),
+              child: Text(ctx.tr('稍后再说', 'Later')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
-              child: const Text('立即绑卡'),
+              child: Text(ctx.tr('立即绑卡', 'Add Card')),
             ),
           ],
         ),
@@ -144,7 +150,9 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
         }
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('绑卡成功，正在发布需求...')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('绑卡成功，正在发布需求...', 'Card saved! Posting request...'))),
+      );
     }
 
     const storage = FlutterSecureStorage();
@@ -155,7 +163,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
     final newTask = Task(
       id: 0,
       userId: userId,
-      title: _titleController.text.isEmpty ? "未命名需求" : _titleController.text,
+      title: _titleController.text.isEmpty ? AppLang.tr("未命名需求", "Untitled Request") : _titleController.text,
       description: _bodyController.text,
       lat: _selectedLocation?.lat ?? 35.6595,
       lng: _selectedLocation?.lng ?? 139.7005,
@@ -179,11 +187,11 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
     if (mounted) {
       setState(() => _isPublishing = false);
       if (ok) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('需求发布成功')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('需求发布成功', 'Request posted!'))));
         Navigator.pop(context);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errMsg ?? '发布需求失败，请重试'), backgroundColor: Colors.red),
+          SnackBar(content: Text(errMsg ?? context.tr('发布需求失败，请重试', 'Failed to post request.')), backgroundColor: Colors.red),
         );
       }
     }
@@ -193,7 +201,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('发布需求'),
+        title: Text(context.tr('发布需求', 'Post Live Request')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -226,7 +234,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                           children: [
                             Icon(Icons.add_a_photo, size: 40, color: Colors.grey[400]),
                             const SizedBox(height: 8),
-                            Text("添加封面图 (选填)", style: TextStyle(color: Colors.grey[500])),
+                            Text(context.tr("添加封面图 (选填)", "Add Cover Photo (Optional)"), style: TextStyle(color: Colors.grey[500])),
                           ],
                         )
                       : const Align(
@@ -245,7 +253,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                 controller: _titleController,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 decoration: InputDecoration(
-                  hintText: '想看什么？',
+                  hintText: context.tr('想看什么？', 'What do you want to see live?'),
                   hintStyle: TextStyle(color: Colors.grey[400], fontWeight: FontWeight.normal),
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
@@ -266,7 +274,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         style: const TextStyle(fontSize: 16),
                         decoration: InputDecoration(
-                          hintText: '悬赏预算 (USD，最低 \$1.00)',
+                          hintText: context.tr('悬赏预算 (USD，最低 \$1.00)', 'Budget in USD (min \$1.00)'),
                           hintStyle: TextStyle(color: Colors.grey[400]),
                           border: InputBorder.none,
                           isDense: true,
@@ -308,7 +316,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _selectedLocation?.addressText ?? "添加地点",
+                              _selectedLocation?.addressText ?? context.tr("添加地点", "Add Location"),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: _selectedLocation != null ? FontWeight.bold : FontWeight.normal,
@@ -337,11 +345,11 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 8.0),
                 child: Row(
                   children: [
-                    const Text("有效时间：", style: TextStyle(fontSize: 16)),
+                    Text(context.tr("有效时间：", "Valid:"), style: const TextStyle(fontSize: 16)),
                     const SizedBox(width: 8),
-                    _buildDurationOption(0, "1小时内有效"),
+                    _buildDurationOption(0, context.tr("1小时内有效", "Next 1 Hour")),
                     const SizedBox(width: 12),
-                    _buildDurationOption(1, "预约未来时间"),
+                    _buildDurationOption(1, context.tr("预约未来时间", "Schedule")),
                   ],
                 ),
               ),
@@ -351,7 +359,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _buildTimeBox("开始", _startTime, (newTime) {
+                    _buildTimeBox(context.tr("开始", "Start"), _startTime, (newTime) {
                       setState(() {
                         _startTime = newTime;
                         final minEndTime = _startTime.add(const Duration(minutes: 15));
@@ -364,7 +372,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                       padding: EdgeInsets.symmetric(horizontal: 12),
                       child: Icon(Icons.arrow_forward, color: Colors.grey, size: 20),
                     ),
-                    _buildTimeBox("结束", _endTime, (newTime) {
+                    _buildTimeBox(context.tr("结束", "End"), _endTime, (newTime) {
                       setState(() {
                         _endTime = newTime;
                       });
@@ -382,7 +390,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                 maxLines: 5,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  hintText: '补充现场细节或具体要求...',
+                  hintText: context.tr('补充现场细节或具体要求...', 'Add details or specific things to show...'),
                   hintStyle: TextStyle(color: Colors.grey[400]),
                   border: InputBorder.none,
                 ),
@@ -411,7 +419,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                     width: 24,
                     child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                   )
-                : const Text('发布需求', style: TextStyle(fontSize: 16)),
+                : Text(context.tr('发布需求', 'Post Request'), style: const TextStyle(fontSize: 16)),
           ),
         ),
       ),
@@ -480,7 +488,10 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
               Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
               const SizedBox(height: 4),
               Text(
-                "${time.month}月${time.day}日 ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}",
+                context.tr(
+                  "${time.month}月${time.day}日 ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}",
+                  "${time.month}/${time.day} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}",
+                ),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
               ),
             ],

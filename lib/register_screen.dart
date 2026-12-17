@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'api/dio_client.dart';
+import 'l10n/app_lang.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -67,15 +68,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('注册成功，请登录')),
+          SnackBar(content: Text(context.tr('注册成功，请登录', 'Account created! Please sign in.'))),
         );
         Navigator.pop(context); // 返回登录页
       }
     } catch (e) {
-      String errorMsg = "注册失败: $e";
+      String errorMsg = AppLang.tr("注册失败: $e", "Registration failed: $e");
       if (e is DioException && e.response != null) {
         final detail = e.response?.data['detail'];
-        errorMsg = detail ?? "注册失败";
+        errorMsg = detail ?? AppLang.tr("注册失败", "Registration failed");
       }
 
       if (mounted) {
@@ -94,7 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('注册账户'),
+        title: Text(context.tr('注册账户', 'Create Account')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -109,9 +110,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  "创建 Livearth 账号",
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                Text(
+                  context.tr("创建 Livearth 账号", "Create your Livearth Account"),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
@@ -119,13 +120,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 // 用户名
                 TextFormField(
                   controller: _usernameController,
-                  decoration: const InputDecoration(
-                    labelText: "用户名",
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person),
+                  decoration: InputDecoration(
+                    labelText: context.tr("用户名", "Username"),
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.person),
                   ),
                   validator: (value) {
-                    if (value == null || value.isEmpty) return '请输入用户名';
+                    if (value == null || value.isEmpty) return context.tr('请输入用户名', 'Please enter a username');
                     return null;
                   },
                 ),
@@ -134,15 +135,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 // 邮箱
                 TextFormField(
                   controller: _emailController,
-                  decoration: const InputDecoration(
-                    labelText: "邮箱",
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.email),
+                  decoration: InputDecoration(
+                    labelText: context.tr("邮箱", "Email"),
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.email),
                   ),
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) {
-                    if (value == null || value.isEmpty) return '请输入邮箱';
-                    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) return '请输入有效的邮箱地址';
+                    if (value == null || value.isEmpty) return context.tr('请输入邮箱', 'Please enter an email');
+                    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                      return context.tr('请输入有效的邮箱地址', 'Please enter a valid email address');
+                    }
                     return null;
                   },
                 ),
@@ -152,9 +155,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 TextFormField(
                   controller: _passwordController,
                   decoration: InputDecoration(
-                    labelText: "密码",
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.lock),
+                    labelText: context.tr("密码", "Password"),
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock),
                     suffixIcon: IconButton(
                       icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
@@ -162,8 +165,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   obscureText: _obscurePassword,
                   validator: (value) {
-                    if (value == null || value.isEmpty) return '请输入密码';
-                    if (value.length < 6) return '密码长度不能少于6位';
+                    if (value == null || value.isEmpty) return context.tr('请输入密码', 'Please enter a password');
+                    if (value.length < 6) return context.tr('密码长度不能少于6位', 'Password must be at least 6 characters');
                     return null;
                   },
                 ),
@@ -188,7 +191,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : const Text("注册", style: TextStyle(fontSize: 16)),
+                      : Text(context.tr("注册", "Sign Up"), style: const TextStyle(fontSize: 16)),
                 ),
               ],
             ),

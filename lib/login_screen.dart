@@ -4,6 +4,7 @@ import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'register_screen.dart'; // 导入注册页面
 import 'livearth_login_screen.dart'; // 导入 Livearth 登录页面
+import 'l10n/app_lang.dart';
 
 /// 登录和注册页面
 class LoginScreen extends StatefulWidget {
@@ -20,7 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('登录 / 注册'),
+        title: Text(context.tr('登录 / 注册', 'Sign In / Sign Up')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -43,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildSocialLoginButton(
-                    text: '使用 Livearth 登录',
+                    text: context.tr('使用 Livearth 登录', 'Continue with Livearth'),
                     icon: Icons.email,
                     onPressed: () async {
                       final result = await Navigator.push(
@@ -60,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   _buildSocialLoginButton(
-                    text: '使用 Google 登录',
+                    text: context.tr('使用 Google 登录', 'Continue with Google'),
                     // 使用自定义的 Widget 作为图标
                     iconWidget: const Text('G', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black54)),
                     onPressed: () async {
@@ -90,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   _buildSocialLoginButton(
-                    text: '使用 Facebook 登录',
+                    text: context.tr('使用 Facebook 登录', 'Continue with Facebook'),
                     icon: Icons.facebook,
                     onPressed: () async {
                       try {
@@ -113,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   _buildSocialLoginButton(
-                    text: '使用 Apple 登录',
+                    text: context.tr('使用 Apple 登录', 'Continue with Apple'),
                     icon: Icons.apple,
                     onPressed: () async {
                       try {
@@ -153,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text('注册 Livearth 账户'),
+              child: Text(context.tr('注册 Livearth 账户', 'Create a Livearth Account')),
             ),
           ),
         ],

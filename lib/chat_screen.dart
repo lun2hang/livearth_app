@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:agora_rtm/agora_rtm.dart';
 import 'api/dio_client.dart';
+import 'l10n/app_lang.dart';
 
 /// 全局 RTM 管理器 (单例)
 class RtmManager {
@@ -263,11 +264,11 @@ class RtmManager {
         debugPrint("⚠️ [RTM] 发送失败: ${status.errorCode}, ${status.reason}");
         // 如果云端保存成功，则不抛出异常，视为发送成功
         if (!cloudSuccess) {
-          throw Exception("发送失败: ${status.errorCode}, ${status.reason}");
+          throw Exception(AppLang.tr("发送失败: ${status.errorCode}, ${status.reason}", "Send failed: ${status.errorCode}, ${status.reason}"));
         }
       }
     } else if (!cloudSuccess) {
-      throw Exception("RTM 服务未连接且云端保存失败");
+      throw Exception(AppLang.tr("RTM 服务未连接且云端保存失败", "Chat service disconnected and cloud save failed"));
     }
 
     // 3. 发送成功后，存入本地缓存
@@ -401,7 +402,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
       if (_peerUid!.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("聊天参数错误: 对方ID为空")));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.tr("聊天参数错误: 对方ID为空", "Chat error: missing recipient ID"))),
+          );
         }
         return;
       }
@@ -470,12 +473,16 @@ class _ChatScreenState extends State<ChatScreen> {
     } on MissingPluginException {
       debugPrint("❌ RTM 插件未加载: 请停止应用并重新编译运行 (Hot Restart 无法加载新插件)");
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("请完全重启应用以加载新插件")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr("请完全重启应用以加载新插件", "Please restart the app to load chat plugin"))),
+        );
       }
     } catch (e) {
       debugPrint("❌ RTM 初始化失败: $e");
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("聊天服务连接失败: $e")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr("聊天服务连接失败: $e", "Chat connection failed: $e"))),
+        );
       }
     }
   }
@@ -522,7 +529,9 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.isEmpty) return;
 
     if (_peerUid == null || _peerUid!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("聊天服务未连接")));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr("聊天服务未连接", "Chat service disconnected"))),
+      );
       return;
     }
 
@@ -540,7 +549,9 @@ class _ChatScreenState extends State<ChatScreen> {
       _addMessage(text, true, ts);
       _controller.clear();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("发送失败: $e")));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr("发送失败: $e", "Failed to send: $e"))),
+      );
     }
   }
 
@@ -548,7 +559,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("与 ${widget.otherUserName} 聊天"),
+        title: Text(context.tr("与 ${widget.otherUserName} 聊天", "Chat with ${widget.otherUserName}")),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -607,10 +618,10 @@ class _ChatScreenState extends State<ChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: _controller,
-                      decoration: const InputDecoration(
-                        hintText: "输入消息...",
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: InputDecoration(
+                        hintText: context.tr("输入消息...", "Type a message..."),
+                        border: const OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
                       onSubmitted: (_) => _sendMessage(),
                     ),

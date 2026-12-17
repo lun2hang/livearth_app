@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'api/dio_client.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'l10n/app_lang.dart';
 
 class LivearthLoginScreen extends StatefulWidget {
   const LivearthLoginScreen({super.key});
@@ -60,13 +61,13 @@ class _LivearthLoginScreenState extends State<LivearthLoginScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('登录成功')),
+          SnackBar(content: Text(context.tr('登录成功', 'Signed in successfully'))),
         );
         // 返回登录结果
         Navigator.pop(context, data);
       }
     } catch (e) {
-      String errorMsg = "登录失败，请稍后重试";
+      String errorMsg = AppLang.tr("登录失败，请稍后重试", "Sign in failed. Please try again.");
       if (e is DioException && e.response != null) {
         // 解析 FastAPI 返回的错误详情
         final detail = e.response?.data['detail'];
@@ -94,7 +95,7 @@ class _LivearthLoginScreenState extends State<LivearthLoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Livearth 登录'),
+        title: Text(context.tr('Livearth 登录', 'Sign In to Livearth')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -116,12 +117,14 @@ class _LivearthLoginScreenState extends State<LivearthLoginScreen> {
                 // 用户名/邮箱输入框
                 TextFormField(
                   controller: _usernameController,
-                  decoration: const InputDecoration(
-                    labelText: '用户名 / 邮箱',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person_outline),
+                  decoration: InputDecoration(
+                    labelText: context.tr('用户名 / 邮箱', 'Username / Email'),
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.person_outline),
                   ),
-                  validator: (value) => (value == null || value.isEmpty) ? '请输入用户名或邮箱' : null,
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? context.tr('请输入用户名或邮箱', 'Please enter your username or email')
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 
@@ -130,7 +133,7 @@ class _LivearthLoginScreenState extends State<LivearthLoginScreen> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    labelText: '密码',
+                    labelText: context.tr('密码', 'Password'),
                     border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
@@ -138,7 +141,9 @@ class _LivearthLoginScreenState extends State<LivearthLoginScreen> {
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
-                  validator: (value) => (value == null || value.isEmpty) ? '请输入密码' : null,
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? context.tr('请输入密码', 'Please enter your password')
+                      : null,
                 ),
                 const SizedBox(height: 32),
                 
@@ -159,7 +164,7 @@ class _LivearthLoginScreenState extends State<LivearthLoginScreen> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : const Text('登录', style: TextStyle(fontSize: 16)),
+                      : Text(context.tr('登录', 'Sign In'), style: const TextStyle(fontSize: 16)),
                 ),
               ],
             ),

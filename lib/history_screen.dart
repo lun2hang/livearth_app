@@ -3,6 +3,7 @@ import 'models/task.dart';
 import 'models/supply.dart';
 import 'task_detail_screen.dart';
 import 'supply_detail_screen.dart';
+import 'l10n/app_lang.dart';
 
 class HistoryScreen extends StatefulWidget {
   final String title;
@@ -37,7 +38,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('加载失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('加载失败: $e', 'Failed to load: $e'))),
+        );
       }
     }
   }
@@ -95,7 +98,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
-              ? const Center(child: Text("暂无记录"))
+              ? Center(child: Text(context.tr("暂无记录", "No records yet")))
               : RefreshIndicator(
                   onRefresh: _loadData,
                   child: ListView.builder(
@@ -130,7 +133,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (item is Task) {
       title = item.title;
       status = item.status;
-      timeDisplay = "${format(item.validFrom)} 至 ${format(item.validTo)}";
+      timeDisplay = "${format(item.validFrom)} ${context.tr('至', 'to')} ${format(item.validTo)}";
       icon = const Icon(Icons.lightbulb_outline, color: Colors.blue);
       onTap = () async {
         final result = await Navigator.push(
@@ -145,7 +148,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     } else if (item is Supply) {
       title = item.title;
       status = item.status;
-      timeDisplay = "${format(item.validFrom)} 至 ${format(item.validTo)}";
+      timeDisplay = "${format(item.validFrom)} ${context.tr('至', 'to')} ${format(item.validTo)}";
       icon = const Icon(Icons.camera_roll_outlined, color: Colors.orange);
       onTap = () async {
         final result = await Navigator.push(

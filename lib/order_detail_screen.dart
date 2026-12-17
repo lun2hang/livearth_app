@@ -5,6 +5,7 @@ import 'main.dart'; // 导入 MockAPI
 import 'user_profile_screen.dart';
 import 'call_screen.dart';
 import 'chat_screen.dart';
+import 'l10n/app_lang.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   final OrderWithDetails order;
@@ -52,12 +53,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     final String warningText = preview?.message.isNotEmpty == true
         ? preview!.message
-        : '取消后无法恢复，您确定要取消这个订单吗？';
+        : context.tr('取消后无法恢复，您确定要取消这个订单吗？', 'This cannot be undone. Are you sure you want to cancel this order?');
 
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认取消订单'),
+        title: Text(ctx.tr('确认取消订单', 'Cancel Order')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -70,12 +71,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('再想想'),
+            child: Text(ctx.tr('再想想', 'Keep')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('确定取消'),
+            child: Text(ctx.tr('确定取消', 'Confirm Cancel')),
           ),
         ],
       ),
@@ -91,13 +92,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (success) {
       final penalty = (data?['penalty_amount'] as num?)?.toDouble() ?? 0.0;
       final tip = penalty > 0
-          ? '订单已取消，已扣除 \$${penalty.toStringAsFixed(2)} USD 违约金赔付给供给者'
-          : '订单已取消，冻结资金已释放';
+          ? context.tr(
+              '订单已取消，已扣除 \$${penalty.toStringAsFixed(2)} USD 违约金赔付给供给者',
+              'Order canceled. \$${penalty.toStringAsFixed(2)} USD cancellation fee paid to host.',
+            )
+          : context.tr('订单已取消，冻结资金已释放', 'Order canceled. Pre-authorized funds released.');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tip)));
       Navigator.pop(context, true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errMsg ?? '取消失败，请重试'), backgroundColor: Colors.red),
+        SnackBar(content: Text(errMsg ?? context.tr('取消失败，请重试', 'Cancellation failed. Please retry.')), backgroundColor: Colors.red),
       );
     }
   }
@@ -106,17 +110,20 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认服务完成并付款'),
+        title: Text(ctx.tr('确认服务完成并付款', 'Confirm Completion & Pay')),
         content: Text(
-          '确认后将立即从您的预授权额度中扣款 \$${_order.amount.toStringAsFixed(2)} USD，并结算给供给者（平台收取 5% 服务费）。',
+          ctx.tr(
+            '确认后将立即从您的预授权额度中扣款 \$${_order.amount.toStringAsFixed(2)} USD，并结算给供给者（平台收取 5% 服务费）。',
+            'Confirming will capture \$${_order.amount.toStringAsFixed(2)} USD from your pre-authorization and pay out the host (5% platform fee applies).',
+          ),
           style: const TextStyle(height: 1.4),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('暂不确认')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('暂不确认', 'Not Now'))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
-            child: const Text('确认付款'),
+            child: Text(ctx.tr('确认付款', 'Confirm & Pay')),
           ),
         ],
       ),
@@ -130,12 +137,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已确认完成并结算付款！'), backgroundColor: Colors.green),
+        SnackBar(content: Text(context.tr('已确认完成并结算付款！', 'Confirmed and settled!')), backgroundColor: Colors.green),
       );
       await _fetchDetail();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errMsg ?? '确认结算失败，请重试'), backgroundColor: Colors.red),
+        SnackBar(content: Text(errMsg ?? context.tr('确认结算失败，请重试', 'Confirmation failed. Please retry.')), backgroundColor: Colors.red),
       );
     }
   }
@@ -145,39 +152,42 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final reason = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('申请止付 / 申诉'),
+        title: Text(ctx.tr('申请止付 / 申诉', 'Hold Payment / Dispute')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '提交申诉后，系统将暂停自动扣款与打款，冻结资金等待平台核实处理。',
-              style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.4),
+            Text(
+              ctx.tr(
+                '提交申诉后，系统将暂停自动扣款与打款，冻结资金等待平台核实处理。',
+                'Submitting a dispute pauses automatic capture and payout while our team reviews the session.',
+              ),
+              style: const TextStyle(fontSize: 13, color: Colors.black87, height: 1.4),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: '请简要说明问题（如未到指定地点、画面黑屏等）...',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: ctx.tr('请简要说明问题（如未到指定地点、画面黑屏等）...', 'Briefly describe the issue (e.g. wrong location, black screen)...'),
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('取消', 'Cancel'))),
           ElevatedButton(
             onPressed: () {
               final text = reasonController.text.trim();
               if (text.length < 2) {
-                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('请填写申诉原因')));
+                ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(ctx.tr('请填写申诉原因', 'Please enter a reason'))));
                 return;
               }
               Navigator.pop(ctx, text);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('提交止付'),
+            child: Text(ctx.tr('提交止付', 'Submit Dispute')),
           ),
         ],
       ),
@@ -193,12 +203,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已发起止付申诉，自动结算已暂停'), backgroundColor: Colors.orange),
+        SnackBar(
+          content: Text(context.tr('已发起止付申诉，自动结算已暂停', 'Dispute submitted. Auto-settlement paused.')),
+          backgroundColor: Colors.orange,
+        ),
       );
       await _fetchDetail();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errMsg ?? '提交申诉失败，请重试'), backgroundColor: Colors.red),
+        SnackBar(content: Text(errMsg ?? context.tr('提交申诉失败，请重试', 'Failed to submit dispute.')), backgroundColor: Colors.red),
       );
     }
   }
@@ -206,13 +219,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final isTaskOrder = _order.taskId != null;
-    final typeLabel = isTaskOrder ? "需求订单" : "供给订单";
+    final typeLabel = isTaskOrder ? context.tr("需求订单", "Request Order") : context.tr("供给订单", "Stream Order");
     final relatedId = isTaskOrder ? _order.taskId : _order.supplyId;
     final statusColor = _getStatusColor(_order.status);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('订单详情'),
+        title: Text(context.tr('订单详情', 'Order Details')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -261,7 +274,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        "资金状态: ${_getPaymentStatusLabel(_order.paymentStatus)}",
+                        "${context.tr('资金状态', 'Payment')}: ${_getPaymentStatusLabel(_order.paymentStatus)}",
                         style: TextStyle(fontSize: 12, color: Colors.blueGrey[700], fontWeight: FontWeight.w500),
                       ),
                     ),
@@ -276,7 +289,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           border: Border.all(color: Colors.amber.shade200),
                         ),
                         child: Text(
-                          "24小时冷静期：将于 ${_formatTime(_order.settlementDueAt!)} 自动扣款并结算给供给者，您可提前确认或发起止付申诉。",
+                          context.tr(
+                            "24小时冷静期：将于 ${_formatTime(_order.settlementDueAt!)} 自动扣款并结算给供给者，您可提前确认或发起止付申诉。",
+                            "24h cooling-off period: auto-settlement occurs at ${_formatTime(_order.settlementDueAt!)}. You may confirm early or submit a dispute.",
+                          ),
                           style: TextStyle(fontSize: 12, color: Colors.amber[900], height: 1.4),
                           textAlign: TextAlign.center,
                         ),
@@ -293,7 +309,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           border: Border.all(color: Colors.red.shade200),
                         ),
                         child: Text(
-                          "已申请止付（自动结算已暂停）${_order.disputeReason != null ? '\n申诉原因: ${_order.disputeReason}' : ''}",
+                          "${context.tr('已申请止付（自动结算已暂停）', 'Dispute opened (auto-settlement paused)')}${_order.disputeReason != null ? '\n${context.tr('申诉原因', 'Reason')}: ${_order.disputeReason}' : ''}",
                           style: TextStyle(fontSize: 12, color: Colors.red[800], height: 1.4),
                           textAlign: TextAlign.center,
                         ),
@@ -316,10 +332,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("服务验收与结算", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(context.tr("服务验收与结算", "Review & Settlement"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       Text(
-                        "累计双人有效通话时长: ${_order.liveDurationSeconds} 秒",
+                        context.tr(
+                          "累计双人有效通话时长: ${_order.liveDurationSeconds} 秒",
+                          "Verified live duration: ${_order.liveDurationSeconds}s",
+                        ),
                         style: TextStyle(fontSize: 13, color: Colors.grey[700]),
                       ),
                       const SizedBox(height: 12),
@@ -334,7 +353,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
-                              child: const Text("确认完成并付款"),
+                              child: Text(context.tr("确认完成并付款", "Confirm & Pay")),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -347,7 +366,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
-                              child: const Text("申请止付 / 申诉"),
+                              child: Text(context.tr("申请止付 / 申诉", "Dispute")),
                             ),
                           ),
                         ],
@@ -369,30 +388,36 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("基本信息", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(context.tr("基本信息", "Order Info"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     const Divider(height: 24),
-                    _buildInfoRow("订单编号", "#${_order.id}"),
+                    _buildInfoRow(context.tr("订单编号", "Order ID"), "#${_order.id}"),
                     const SizedBox(height: 12),
-                    _buildInfoRow("订单类型", typeLabel),
+                    _buildInfoRow(context.tr("订单类型", "Type"), typeLabel),
                     const SizedBox(height: 12),
-                    _buildInfoRow("关联ID", "#$relatedId"),
+                    _buildInfoRow(context.tr("关联ID", "Listing ID"), "#$relatedId"),
                     const SizedBox(height: 12),
-                    _buildInfoRow("创建时间", _formatTime(_order.createdAt)),
+                    _buildInfoRow(context.tr("创建时间", "Created At"), _formatTime(_order.createdAt)),
                     if (_order.startTime != null) ...[
                       const SizedBox(height: 12),
-                      _buildInfoRow("开始时间", _formatTime(_order.startTime!)),
+                      _buildInfoRow(context.tr("开始时间", "Start Time"), _formatTime(_order.startTime!)),
                     ],
                     if (_order.liveDurationSeconds > 0) ...[
                       const SizedBox(height: 12),
-                      _buildInfoRow("累计有效通话", "${_order.liveDurationSeconds} 秒"),
+                      _buildInfoRow(
+                        context.tr("累计有效通话", "Live Duration"),
+                        context.tr("${_order.liveDurationSeconds} 秒", "${_order.liveDurationSeconds}s"),
+                      ),
                     ],
                     if (_order.capturedAmountCents > 0) ...[
                       const Divider(height: 24),
-                      _buildInfoRow("实扣金额", "\$${(_order.capturedAmountCents / 100).toStringAsFixed(2)} USD"),
+                      _buildInfoRow(context.tr("实扣金额", "Captured"), "\$${(_order.capturedAmountCents / 100).toStringAsFixed(2)} USD"),
                       const SizedBox(height: 8),
-                      _buildInfoRow("平台服务费 (5%)", "\$${(_order.platformFeeCents / 100).toStringAsFixed(2)} USD"),
+                      _buildInfoRow(context.tr("平台服务费 (5%)", "Platform Fee (5%)"), "\$${(_order.platformFeeCents / 100).toStringAsFixed(2)} USD"),
                       const SizedBox(height: 8),
-                      _buildInfoRow("供给者实得", "\$${(_order.providerPayoutCents / 100).toStringAsFixed(2)} USD (${_getTransferStatusLabel(_order.transferStatus)})"),
+                      _buildInfoRow(
+                        context.tr("供给者实得", "Host Payout"),
+                        "\$${(_order.providerPayoutCents / 100).toStringAsFixed(2)} USD (${_getTransferStatusLabel(_order.transferStatus)})",
+                      ),
                     ],
                   ],
                 ),
@@ -410,11 +435,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("交易方信息", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(context.tr("交易方信息", "Participants"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     const Divider(height: 24),
-                    _buildUserRow("消费者", _order.consumer),
+                    _buildUserRow(context.tr("消费者", "Viewer"), _order.consumer),
                     const SizedBox(height: 12),
-                    _buildUserRow("供给者", _order.provider),
+                    _buildUserRow(context.tr("供给者", "Host"), _order.provider),
                   ],
                 ),
               ),
@@ -448,7 +473,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('进入视频', style: TextStyle(fontSize: 16)),
+                    child: Text(context.tr('进入视频', 'Join Live'), style: const TextStyle(fontSize: 16)),
                   ),
                 ),
                 if (_order.status == 'matched') ...[
@@ -467,7 +492,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ),
                       child: _isLoading
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('取消订单', style: TextStyle(fontSize: 16)),
+                          : Text(context.tr('取消订单', 'Cancel'), style: const TextStyle(fontSize: 16)),
                     ),
                   ),
                 ],
@@ -480,22 +505,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String _getStatusLabel(String status) {
     switch (status) {
       case 'matched':
-        return '已匹配 · 待开播';
+        return context.tr('已匹配 · 待开播', 'Matched · Upcoming');
       case 'live_start':
-        return '实时视频进行中';
+        return context.tr('实时视频进行中', 'Live Session in Progress');
       case 'live_end':
-        return '通话已暂停 · 可重连';
+        return context.tr('通话已暂停 · 可重连', 'Paused · Rejoin Anytime');
       case 'pending_settlement':
-        return '待确认结算 (24h冷静期)';
+        return context.tr('待确认结算 (24h冷静期)', 'Pending Settlement (24h)');
       case 'paid':
       case 'paied':
-        return '已完成并结算';
+        return context.tr('已完成并结算', 'Completed & Settled');
       case 'disputed':
-        return '申诉止付处理中';
+        return context.tr('申诉止付处理中', 'Dispute Under Review');
       case 'canceled':
-        return '已取消';
+        return context.tr('已取消', 'Canceled');
       case 'timeout':
-        return '已超时释放';
+        return context.tr('已超时释放', 'Expired & Released');
       default:
         return status;
     }
@@ -504,19 +529,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String _getPaymentStatusLabel(String status) {
     switch (status) {
       case 'authorized':
-        return '已预授权冻结';
+        return context.tr('已预授权冻结', 'Pre-Authorized (Held)');
       case 'pending_auth':
-        return '待开播前24h自动冻结';
+        return context.tr('待开播前24h自动冻结', 'Auto-Hold 24h Before Start');
       case 'captured':
-        return '已扣款';
+        return context.tr('已扣款', 'Captured');
       case 'partially_captured':
-        return '已扣违约金/部分扣款';
+        return context.tr('已扣违约金/部分扣款', 'Partially Captured');
       case 'canceled':
-        return '冻结已释放';
+        return context.tr('冻结已释放', 'Hold Released');
       case 'refunded':
-        return '已退款';
+        return context.tr('已退款', 'Refunded');
       case 'failed':
-        return '支付异常';
+        return context.tr('支付异常', 'Payment Failed');
       default:
         return status;
     }
@@ -525,13 +550,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String _getTransferStatusLabel(String status) {
     switch (status) {
       case 'transferred':
-        return '已打款';
+        return context.tr('已打款', 'Paid Out');
       case 'pending':
-        return '待打款';
+        return context.tr('待打款', 'Pending Payout');
       case 'held':
-        return '已止付冻结';
+        return context.tr('已止付冻结', 'Held');
       case 'failed':
-        return '打款异常';
+        return context.tr('打款异常', 'Payout Failed');
       default:
         return status;
     }

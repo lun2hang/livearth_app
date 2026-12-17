@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'l10n/app_lang.dart';
 
 /// 显示底部时间选择器 (iOS 风格滚轮)
 /// 返回用户选择的 DateTime，如果取消则返回 null
@@ -25,11 +26,11 @@ Future<DateTime?> showDateTimePicker({
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 CupertinoButton(
-                  child: const Text('取消', style: TextStyle(color: Colors.grey)),
+                  child: Text(builder.tr('取消', 'Cancel'), style: const TextStyle(color: Colors.grey)),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 CupertinoButton(
-                  child: const Text('确定', style: TextStyle(color: Colors.blue)),
+                  child: Text(builder.tr('确定', 'Done'), style: const TextStyle(color: Colors.blue)),
                   onPressed: () => Navigator.of(context).pop(tempPickedDate),
                 ),
               ],

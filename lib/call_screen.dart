@@ -1,13 +1,73 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'api/dio_client.dart';
+import 'l10n/app_lang.dart';
 
 class CallScreen extends StatefulWidget {
   final int orderId;
   final bool isProvider;
 
   const CallScreen({super.key, required this.orderId, this.isProvider = false});
+
+  static final Set<int> _enteredOrderIdsCache = <int>{};
+
+  static Future<String> _storageKey() async {
+    const storage = FlutterSecureStorage();
+    final uid = await storage.read(key: 'user_id') ?? 'anon';
+    return 'entered_live_orders_$uid';
+  }
+
+  /// 记录当前用户已进入过该订单的直播间（内存 + 本地持久化）
+  static Future<void> markOrderEntered(int orderId) async {
+    _enteredOrderIdsCache.add(orderId);
+    try {
+      const storage = FlutterSecureStorage();
+      final key = await _storageKey();
+      final raw = await storage.read(key: key);
+      final Set<int> ids = {..._enteredOrderIdsCache};
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is int) ids.add(item);
+          }
+        }
+      }
+      await storage.write(key: key, value: jsonEncode(ids.toList()));
+    } catch (e) {
+      debugPrint('⚠️ [CallScreen] 保存已进入直播间记录失败: $e');
+    }
+  }
+
+  /// 获取当前用户已进入过直播间的订单 ID 集合
+  static Future<Set<int>> getEnteredOrderIds() async {
+    final Set<int> ids = {..._enteredOrderIdsCache};
+    try {
+      const storage = FlutterSecureStorage();
+      final key = await _storageKey();
+      final raw = await storage.read(key: key);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is int) ids.add(item);
+          }
+        }
+      }
+      _enteredOrderIdsCache.addAll(ids);
+    } catch (e) {
+      debugPrint('⚠️ [CallScreen] 读取已进入直播间记录失败: $e');
+    }
+    return ids;
+  }
+
+  /// 登出时清理内存缓存
+  static void clearEnteredCache() {
+    _enteredOrderIdsCache.clear();
+  }
 
   @override
   State<CallScreen> createState() => _CallScreenState();
@@ -23,6 +83,8 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void initState() {
     super.initState();
+    // 一旦用户进入直播间，即标记该订单不再在首页底部弹出即将开始的提示
+    CallScreen.markOrderEntered(widget.orderId);
     _initAgora();
   }
 
@@ -34,16 +96,28 @@ class _CallScreenState extends State<CallScreen> {
     final data = await DioClient().getRtcToken(widget.orderId);
     if (data == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("无法获取通话凭证")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr("无法获取通话凭证", "Unable to fetch call token"))),
+        );
         Navigator.pop(context);
       }
       return;
     }
 
     final String appId = data['app_id'];
-    final String token = data['token'];
+    final String? token = data['token'] as String?;
     final String channelName = data['channel_name'];
     final String userAccount = data['uid']; // 后端返回的是 String UID (UUID)
+
+    if (token == null || token.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr("当前订单状态不支持进入视频通话", "This order is not ready for a video call"))),
+        );
+        Navigator.pop(context);
+      }
+      return;
+    }
 
     setState(() {
       _channelName = channelName;
@@ -154,7 +228,7 @@ class _CallScreenState extends State<CallScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('视频通话'),
+        title: Text(context.tr('视频通话', 'Live Video Call')),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
       ),
@@ -217,9 +291,9 @@ class _CallScreenState extends State<CallScreen> {
         ),
       );
     } else {
-      return const Text(
-        '等待对方加入...',
-        style: TextStyle(color: Colors.white70, fontSize: 18),
+      return Text(
+        context.tr('等待对方加入...', 'Waiting for the other participant...'),
+        style: const TextStyle(color: Colors.white70, fontSize: 18),
       );
     }
   }

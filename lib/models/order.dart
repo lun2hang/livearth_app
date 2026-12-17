@@ -1,3 +1,5 @@
+import '../l10n/app_lang.dart';
+
 class UserInfo {
   final String id;
   final String username;
@@ -65,10 +67,10 @@ class OrderWithDetails {
       id: json['id'] as int,
       consumer: json['consumer'] != null
           ? UserInfo.fromJson(json['consumer'] as Map<String, dynamic>)
-          : UserInfo(id: "unknown", username: "未知用户"),
+          : UserInfo(id: "unknown", username: AppLang.tr("未知用户", "Unknown User")),
       provider: json['provider'] != null
           ? UserInfo.fromJson(json['provider'] as Map<String, dynamic>)
-          : UserInfo(id: "unknown", username: "未知用户"),
+          : UserInfo(id: "unknown", username: AppLang.tr("未知用户", "Unknown User")),
       taskId: json['task_id'] as int?,
       supplyId: json['supply_id'] as int?,
       amount: amountVal,

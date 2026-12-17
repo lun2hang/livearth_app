@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
+import '../l10n/app_lang.dart';
 
 /// 逆地理编码服务：原生 CLGeocoder/Android Geocoder 优先，
 /// 失败时自动降级到 Google Geocoding API 与 OpenStreetMap Nominatim（解决 iOS 模拟器常只显示经纬度的问题）
@@ -45,7 +46,7 @@ class LocationService {
         'https://maps.googleapis.com/maps/api/geocode/json',
         queryParameters: {
           'latlng': '$lat,$lng',
-          'language': 'zh-CN',
+          'language': AppLang.isEnglish ? 'en' : 'zh-CN',
           'key': _googleMapsApiKey,
         },
       );
@@ -99,7 +100,7 @@ class LocationService {
         receiveTimeout: const Duration(seconds: 6),
         headers: {
           'User-Agent': 'LivearthApp/1.0',
-          'Accept-Language': 'zh-CN,en',
+          'Accept-Language': AppLang.isEnglish ? 'en' : 'zh-CN,en',
         },
       ));
       final response = await dio.get(

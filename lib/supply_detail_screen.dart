@@ -5,6 +5,7 @@ import 'user_profile_screen.dart'; // 导入用户Profile视图
 import 'services/stripe_payment_service.dart';
 import 'models/supply.dart';
 import 'main.dart'; // 导入 MockAPI
+import 'l10n/app_lang.dart';
 
 class SupplyDetailScreen extends StatefulWidget {
   final Supply supply;
@@ -95,7 +96,7 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
 
     if (mounted) {
       setState(() {
-        _displayAddress = "位置坐标: ${_supply.lat.toStringAsFixed(4)}, ${_supply.lng.toStringAsFixed(4)}";
+        _displayAddress = "${AppLang.tr('位置坐标', 'Coords')}: ${_supply.lat.toStringAsFixed(4)}, ${_supply.lng.toStringAsFixed(4)}";
       });
     }
   }
@@ -117,22 +118,25 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
       builder: (ctx) => AlertDialog(
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.warning_amber_rounded, size: 48, color: Colors.orange),
-            SizedBox(height: 16),
-            Text('取消后无法恢复，您确定要取消这个供给吗？', textAlign: TextAlign.center),
+          children: [
+            const Icon(Icons.warning_amber_rounded, size: 48, color: Colors.orange),
+            const SizedBox(height: 16),
+            Text(
+              ctx.tr('取消后无法恢复，您确定要取消这个供给吗？', 'This cannot be undone. Are you sure you want to cancel this live stream?'),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
         actionsAlignment: MainAxisAlignment.spaceEvenly,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('再想想'),
+            child: Text(ctx.tr('再想想', 'Keep')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('确定取消'),
+            child: Text(ctx.tr('确定取消', 'Confirm Cancel')),
           ),
         ],
       ),
@@ -146,10 +150,10 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
 
     if (mounted) {
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('取消成功')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('取消成功', 'Canceled'))));
         Navigator.pop(context, true);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('取消失败，请重试')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('取消失败，请重试', 'Cancellation failed. Please retry.'))));
       }
     }
   }
@@ -158,7 +162,7 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('供给详情'),
+        title: Text(context.tr('供给详情', 'Stream Details')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -210,7 +214,7 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          _displayAddress.isNotEmpty ? _displayAddress : "正在解析位置...",
+                          _displayAddress.isNotEmpty ? _displayAddress : context.tr("正在解析位置...", "Resolving location..."),
                           style: TextStyle(fontSize: 13, color: Colors.grey[700]),
                         ),
                       ),
@@ -258,7 +262,7 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              _supply.nickname ?? "匿名用户",
+                              _supply.nickname ?? context.tr("匿名用户", "Anonymous"),
                               style: TextStyle(fontSize: 13, color: Colors.grey[700], decoration: TextDecoration.underline),
                             ),
                           ],
@@ -308,10 +312,10 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("详情", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(context.tr("详情", "Details"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Text(
-                    _supply.description.isNotEmpty ? _supply.description : "暂无描述",
+                    _supply.description.isNotEmpty ? _supply.description : context.tr("暂无描述", "No description"),
                     style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.5),
                   ),
                 ],
@@ -331,9 +335,13 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
                 children: [
                   _buildInfoRow(Icons.camera_roll_outlined, "ID", "${_supply.id}"),
                   const Divider(height: 24),
-                  _buildInfoRow(Icons.access_time, "发布时间", _formatTime(_supply.createdAt)),
+                  _buildInfoRow(Icons.access_time, context.tr("发布时间", "Posted At"), _formatTime(_supply.createdAt)),
                   const Divider(height: 24),
-                  _buildInfoRow(Icons.timer_outlined, "有效期", "${_formatTime(_supply.validFrom)}\n至 ${_formatTime(_supply.validTo)}"),
+                  _buildInfoRow(
+                    Icons.timer_outlined,
+                    context.tr("有效期", "Schedule"),
+                    "${_formatTime(_supply.validFrom)}\n${context.tr('至', 'to')} ${_formatTime(_supply.validTo)}",
+                  ),
                 ],
               ),
             ),
@@ -367,7 +375,7 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
           ),
           child: _isLoading
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('取消供给', style: TextStyle(fontSize: 16)),
+              : Text(context.tr('取消供给', 'Cancel Stream'), style: const TextStyle(fontSize: 16)),
         ),
       );
     }
@@ -385,20 +393,25 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
               if (!mounted) return;
               if (!booking.success) {
                 setState(() => _isLoading = false);
-                final err = booking.errorMessage ?? '预订失败，请重试';
+                final err = booking.errorMessage ?? context.tr('预订失败，请重试', 'Booking failed. Please try again.');
                 // 远期预约单未绑卡时直接拉起绑卡 PaymentSheet
                 if (err.contains('PAYMENT_METHOD_REQUIRED')) {
                   final goBind = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title: const Text('需要先绑定支付卡'),
-                      content: const Text('该服务为 5 天后远期预约，请先绑定支付卡，系统将在开播前 24 小时自动预授权冻结资金。'),
+                      title: Text(ctx.tr('需要先绑定支付卡', 'Payment Card Required')),
+                      content: Text(
+                        ctx.tr(
+                          '该服务为 5 天后远期预约，请先绑定支付卡，系统将在开播前 24 小时自动预授权冻结资金。',
+                          'This booking is more than 5 days away. Please add a payment card first; funds will be pre-authorized 24 hours before start.',
+                        ),
+                      ),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('取消', 'Cancel'))),
                         ElevatedButton(
                           onPressed: () => Navigator.pop(ctx, true),
                           style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
-                          child: const Text('立即绑卡'),
+                          child: Text(ctx.tr('立即绑卡', 'Add Card')),
                         ),
                       ],
                     ),
@@ -424,12 +437,12 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
 
               if (payRes.success) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(payRes.message ?? '预订成功！'), backgroundColor: Colors.green),
+                  SnackBar(content: Text(payRes.message ?? context.tr('预订成功！', 'Booked successfully!')), backgroundColor: Colors.green),
                 );
                 Navigator.pop(context);
               } else if (!payRes.canceled) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(payRes.message ?? '支付预授权失败，请重试'), backgroundColor: Colors.red),
+                  SnackBar(content: Text(payRes.message ?? context.tr('支付预授权失败，请重试', 'Payment authorization failed. Please retry.')), backgroundColor: Colors.red),
                 );
               }
             },
@@ -441,7 +454,13 @@ class _SupplyDetailScreenState extends State<SupplyDetailScreen> {
       ),
       child: _isLoading
           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-          : Text('立即预订 (\$${_supply.price.toStringAsFixed(2)} 预授权)', style: const TextStyle(fontSize: 16)),
+          : Text(
+              context.tr(
+                '立即预订 (\$${_supply.price.toStringAsFixed(2)} 预授权)',
+                'Book Now (\$${_supply.price.toStringAsFixed(2)} Hold)',
+              ),
+              style: const TextStyle(fontSize: 16),
+            ),
     );
   }
 

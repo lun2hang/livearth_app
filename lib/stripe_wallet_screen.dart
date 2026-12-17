@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'models/stripe_model.dart';
 import 'services/stripe_payment_service.dart';
 import 'main.dart'; // 导入 MockAPI
+import 'l10n/app_lang.dart';
 
 class StripeWalletScreen extends StatefulWidget {
   const StripeWalletScreen({super.key});
@@ -78,19 +79,19 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
         final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
         if (!launched && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('无法打开认证链接，请检查浏览器配置')),
+            SnackBar(content: Text(context.tr('无法打开认证链接，请检查浏览器配置', 'Unable to open verification link.'))),
           );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('打开页面失败: $e')),
+            SnackBar(content: Text(context.tr('打开页面失败: $e', 'Failed to open link: $e'))),
           );
         }
       }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('生成收款账户链接失败，请确认 Stripe Connect 已开启')),
+        SnackBar(content: Text(context.tr('生成收款账户链接失败，请确认 Stripe Connect 已开启', 'Failed to create onboarding link. Check Stripe Connect status.'))),
       );
     }
   }
@@ -102,14 +103,14 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('支付与收款设置 (USD)'),
+        title: Text(context.tr('支付与收款设置 (USD)', 'Payments & Payouts (USD)')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: '刷新状态',
+            tooltip: context.tr('刷新状态', 'Refresh'),
             onPressed: _loadStatus,
           ),
         ],
@@ -154,7 +155,7 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
                                 child: const Icon(Icons.credit_card_outlined, color: Colors.blue, size: 20),
                               ),
                               const SizedBox(width: 12),
-                              const Text('付款方式', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                              Text(context.tr('付款方式', 'Payment Method'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                               const Spacer(),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -163,7 +164,7 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
-                                  hasCard ? '已绑定' : '未绑定',
+                                  hasCard ? context.tr('已绑定', 'Connected') : context.tr('未绑定', 'Not Linked'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
@@ -186,7 +187,7 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
                                   const Icon(Icons.verified_user, size: 16, color: Colors.blue),
                                   const SizedBox(width: 8),
                                   Text(
-                                    '默认卡片：$formattedCard',
+                                    context.tr('默认卡片：$formattedCard', 'Default card: $formattedCard'),
                                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blue),
                                   ),
                                 ],
@@ -195,7 +196,10 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
                             const SizedBox(height: 10),
                           ],
                           Text(
-                            '用于发布需求与预订供给时的美元（USD）预授权冻结与服务结算。服务达标结束后进入 24 小时冷静期，确认无争议后自动扣款。',
+                            context.tr(
+                              '用于发布需求与预订供给时的美元（USD）预授权冻结与服务结算。服务达标结束后进入 24 小时冷静期，确认无争议后自动扣款。',
+                              'Used for USD pre-authorization holds when posting requests or booking live streams. Funds auto-capture after the 24h cooling-off period.',
+                            ),
                             style: TextStyle(fontSize: 13, color: Colors.grey[600], height: 1.4),
                           ),
                           const SizedBox(height: 16),
@@ -215,7 +219,10 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
                                       width: 20,
                                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                                     )
-                                  : Text(hasCard ? '更换支付卡' : '绑定支付卡', style: const TextStyle(fontSize: 15)),
+                                  : Text(
+                                      hasCard ? context.tr('更换支付卡', 'Update Card') : context.tr('绑定支付卡', 'Add Payment Card'),
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
                             ),
                           ),
                         ],
@@ -252,14 +259,17 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
                                 child: const Icon(Icons.account_balance_wallet_outlined, color: Colors.orange, size: 20),
                               ),
                               const SizedBox(width: 12),
-                              const Text('收款账户', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                              Text(context.tr('收款账户', 'Payout Account'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                               const Spacer(),
                               _buildConnectStatusBadge(),
                             ],
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            '用于接收服务完成结算及违约赔付（平台收取 5% 服务费）。由 Stripe Express 安全托管身份认证与美元结算。',
+                            context.tr(
+                              '用于接收服务完成结算及违约赔付（平台收取 5% 服务费）。由 Stripe Express 安全托管身份认证与美元结算。',
+                              'Receive USD payouts for completed streams and cancellation compensation (5% platform fee). Secured by Stripe Connect.',
+                            ),
                             style: TextStyle(fontSize: 13, color: Colors.grey[600], height: 1.4),
                           ),
                           const SizedBox(height: 16),
@@ -274,7 +284,9 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
                               child: Text(
-                                _status?.stripeConnectOnboarded == true ? '管理收款账户' : '设置收款账户',
+                                _status?.stripeConnectOnboarded == true
+                                    ? context.tr('管理收款账户', 'Manage Payout Account')
+                                    : context.tr('设置收款账户', 'Set Up Payout Account'),
                                 style: const TextStyle(fontSize: 15),
                               ),
                             ),
@@ -294,20 +306,20 @@ class _StripeWalletScreenState extends State<StripeWalletScreen> with WidgetsBin
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-        child: const Text('已认证', style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
+        child: Text(context.tr('已认证', 'Verified'), style: const TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
       );
     }
     if (_status?.hasConnectAccount == true) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-        child: Text('待完成认证', style: TextStyle(color: Colors.amber[800], fontSize: 12, fontWeight: FontWeight.bold)),
+        child: Text(context.tr('待完成认证', 'Action Needed'), style: TextStyle(color: Colors.amber[800], fontSize: 12, fontWeight: FontWeight.bold)),
       );
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-      child: Text('未绑定', style: TextStyle(color: Colors.grey[700], fontSize: 12)),
+      child: Text(context.tr('未绑定', 'Not Linked'), style: TextStyle(color: Colors.grey[700], fontSize: 12)),
     );
   }
 }

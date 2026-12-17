@@ -8,6 +8,7 @@ import 'main.dart'; // 导入 MockAPI
 import 'location_picker_screen.dart'; // 导入地点选择器
 import 'stripe_wallet_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'l10n/app_lang.dart';
 
 class PublishSupplyScreen extends StatefulWidget {
   const PublishSupplyScreen({super.key});
@@ -50,7 +51,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('从相册选择'),
+              title: Text(context.tr('从相册选择', 'Choose from Photos')),
               onTap: () {
                 Navigator.of(context).pop();
                 _pickAndCropImage(ImageSource.gallery);
@@ -58,7 +59,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('拍照'),
+              title: Text(context.tr('拍照', 'Take Photo')),
               onTap: () {
                 Navigator.of(context).pop();
                 _pickAndCropImage(ImageSource.camera);
@@ -85,8 +86,8 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
         compressFormat: ImageCompressFormat.jpg,
         compressQuality: 80,
         uiSettings: [
-          AndroidUiSettings(toolbarTitle: '裁剪封面', toolbarColor: Colors.orange, toolbarWidgetColor: Colors.white, initAspectRatio: CropAspectRatioPreset.ratio16x9, lockAspectRatio: true),
-          IOSUiSettings(title: '裁剪封面', aspectRatioLockEnabled: true, resetAspectRatioEnabled: false),
+          AndroidUiSettings(toolbarTitle: AppLang.tr('裁剪封面', 'Crop Cover'), toolbarColor: Colors.orange, toolbarWidgetColor: Colors.white, initAspectRatio: CropAspectRatioPreset.ratio16x9, lockAspectRatio: true),
+          IOSUiSettings(title: AppLang.tr('裁剪封面', 'Crop Cover'), aspectRatioLockEnabled: true, resetAspectRatioEnabled: false),
         ],
       );
 
@@ -103,7 +104,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
     final price = double.tryParse(_priceController.text.trim()) ?? 0.0;
     if (price < 1.0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('服务价格最低为 \$1.00 USD')),
+        SnackBar(content: Text(context.tr('服务价格最低为 \$1.00 USD', 'Minimum price is \$1.00 USD'))),
       );
       return;
     }
@@ -117,17 +118,22 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
       final goOnboard = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('需要设置收款账户'),
-          content: const Text('发布供给前请先完成 Stripe Connect 收款账户认证，以确保订单完成后能正常接收美元结算。'),
+          title: Text(ctx.tr('需要设置收款账户', 'Payout Account Required')),
+          content: Text(
+            ctx.tr(
+              '发布供给前请先完成 Stripe Connect 收款账户认证，以确保订单完成后能正常接收美元结算。',
+              'Please complete Stripe Connect payout setup before publishing so you can receive USD payouts.',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('稍后再说'),
+              child: Text(ctx.tr('稍后再说', 'Later')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
-              child: const Text('去设置收款账户'),
+              child: Text(ctx.tr('去设置收款账户', 'Set Up Payouts')),
             ),
           ],
         ),
@@ -149,7 +155,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
     final newSupply = Supply(
       id: 0,
       userId: userId,
-      title: _titleController.text.isEmpty ? "未命名供给" : _titleController.text,
+      title: _titleController.text.isEmpty ? AppLang.tr("未命名供给", "Untitled Stream") : _titleController.text,
       description: _bodyController.text,
       lat: _selectedLocation?.lat ?? 35.6595,
       lng: _selectedLocation?.lng ?? 139.7005,
@@ -174,11 +180,11 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
     if (mounted) {
       setState(() => _isPublishing = false);
       if (ok) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('供给发布成功')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('供给发布成功', 'Live stream published!'))));
         Navigator.pop(context);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errMsg ?? '发布供给失败，请重试'), backgroundColor: Colors.red),
+          SnackBar(content: Text(errMsg ?? context.tr('发布供给失败，请重试', 'Failed to publish stream.')), backgroundColor: Colors.red),
         );
       }
     }
@@ -188,7 +194,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('发布供给'),
+        title: Text(context.tr('发布供给', 'Publish Live Stream')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -221,7 +227,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                           children: [
                             Icon(Icons.add_a_photo, size: 40, color: Colors.grey[400]),
                             const SizedBox(height: 8),
-                            Text("添加封面图 (选填)", style: TextStyle(color: Colors.grey[500])),
+                            Text(context.tr("添加封面图 (选填)", "Add Cover Photo (Optional)"), style: TextStyle(color: Colors.grey[500])),
                           ],
                         )
                       : const Align(
@@ -240,7 +246,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                 controller: _titleController,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 decoration: InputDecoration(
-                  hintText: '你能播什么？',
+                  hintText: context.tr('你能播什么？', 'What can you stream live?'),
                   hintStyle: TextStyle(color: Colors.grey[400], fontWeight: FontWeight.normal),
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
@@ -261,7 +267,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         style: const TextStyle(fontSize: 16),
                         decoration: InputDecoration(
-                          hintText: '服务价格 (USD，最低 \$1.00)',
+                          hintText: context.tr('服务价格 (USD，最低 \$1.00)', 'Price in USD (min \$1.00)'),
                           hintStyle: TextStyle(color: Colors.grey[400]),
                           border: InputBorder.none,
                           isDense: true,
@@ -303,7 +309,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _selectedLocation?.addressText ?? "添加地点",
+                              _selectedLocation?.addressText ?? context.tr("添加地点", "Add Location"),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: _selectedLocation != null ? FontWeight.bold : FontWeight.normal,
@@ -332,11 +338,11 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 8.0),
                 child: Row(
                   children: [
-                    const Text("有效时间：", style: TextStyle(fontSize: 16)),
+                    Text(context.tr("有效时间：", "Valid:"), style: const TextStyle(fontSize: 16)),
                     const SizedBox(width: 8),
-                    _buildDurationOption(0, "1小时内有效"),
+                    _buildDurationOption(0, context.tr("1小时内有效", "Next 1 Hour")),
                     const SizedBox(width: 12),
-                    _buildDurationOption(1, "预约未来时间"),
+                    _buildDurationOption(1, context.tr("预约未来时间", "Schedule")),
                   ],
                 ),
               ),
@@ -346,7 +352,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _buildTimeBox("开始", _startTime, (newTime) {
+                    _buildTimeBox(context.tr("开始", "Start"), _startTime, (newTime) {
                       setState(() {
                         _startTime = newTime;
                         final minEndTime = _startTime.add(const Duration(minutes: 15));
@@ -359,7 +365,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                       padding: EdgeInsets.symmetric(horizontal: 12),
                       child: Icon(Icons.arrow_forward, color: Colors.grey, size: 20),
                     ),
-                    _buildTimeBox("结束", _endTime, (newTime) {
+                    _buildTimeBox(context.tr("结束", "End"), _endTime, (newTime) {
                       setState(() {
                         _endTime = newTime;
                       });
@@ -377,7 +383,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                 maxLines: 5,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  hintText: '补充直播视角或服务细节...',
+                  hintText: context.tr('补充直播视角或服务细节...', 'Describe the view or live stream details...'),
                   hintStyle: TextStyle(color: Colors.grey[400]),
                   border: InputBorder.none,
                 ),
@@ -406,7 +412,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                     width: 24,
                     child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                   )
-                : const Text('发布供给', style: TextStyle(fontSize: 16)),
+                : Text(context.tr('发布供给', 'Publish Stream'), style: const TextStyle(fontSize: 16)),
           ),
         ),
       ),
@@ -472,7 +478,10 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
               Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
               const SizedBox(height: 4),
               Text(
-                "${time.month}月${time.day}日 ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}",
+                context.tr(
+                  "${time.month}月${time.day}日 ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}",
+                  "${time.month}/${time.day} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}",
+                ),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
               ),
             ],

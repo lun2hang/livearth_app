@@ -4,6 +4,7 @@ import 'models/task.dart';
 import 'models/supply.dart';
 import 'task_detail_screen.dart';
 import 'supply_detail_screen.dart';
+import 'l10n/app_lang.dart';
 
 class SearchScreen extends StatefulWidget {
   final bool isConsumerMode;
@@ -87,7 +88,9 @@ class _SearchScreenState extends State<SearchScreen> {
           onSubmitted: (_) => _onSearch(),
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
-            hintText: widget.isConsumerMode ? "搜索感兴趣的地点或供给..." : "搜索附近的任务需求...",
+            hintText: widget.isConsumerMode
+                ? context.tr("搜索感兴趣的地点或供给...", "Search locations or live streams...")
+                : context.tr("搜索附近的任务需求...", "Search nearby live requests..."),
             border: InputBorder.none,
             hintStyle: TextStyle(color: Colors.grey[400]),
           ),
@@ -100,7 +103,7 @@ class _SearchScreenState extends State<SearchScreen> {
               // [需求 1] 如果没有文字，onPressed 设为 null (禁用状态)
               onPressed: _hasText ? _onSearch : null,
               child: Text(
-                '搜索',
+                context.tr('搜索', 'Search'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -129,7 +132,7 @@ class _SearchScreenState extends State<SearchScreen> {
             Icon(Icons.search, size: 64, color: Colors.grey[300]),
             const SizedBox(height: 16),
             Text(
-              "输入关键词开始搜索",
+              context.tr("输入关键词开始搜索", "Enter keywords to search"),
               style: TextStyle(color: Colors.grey[500]),
             ),
           ],
@@ -202,14 +205,14 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                         // 第二行：描述
                         Text(
-                          (item as dynamic).toJson()['description'] ?? "暂无详细描述信息...",
+                          (item as dynamic).toJson()['description'] ?? context.tr("暂无详细描述信息...", "No description yet..."),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                         ),
                         // 第三行：发布者昵称
                         Text(
-                          "供给者: ${item.nickname ?? '匿名用户'}",
+                          "${context.tr('供给者', 'Host')}: ${item.nickname ?? context.tr('匿名用户', 'Anonymous')}",
                           style: TextStyle(fontSize: 12, color: Colors.blueGrey[600]),
                         ),
                         // 第三行：图标展示价格，评分，距离，时间
@@ -228,11 +231,11 @@ class _SearchScreenState extends State<SearchScreen> {
                                   ? (item.distanceKm! < 1.0
                                       ? "${(item.distanceKm! * 1000).round()}m"
                                       : "${item.distanceKm!.toStringAsFixed(1)}km")
-                                  : (item.addressText ?? "附近"),
+                                  : (item.addressText ?? context.tr("附近", "Nearby")),
                               style: const TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w500),
                             ),
                             const Spacer(),
-                            Text("刚刚", style: TextStyle(fontSize: 12, color: Colors.grey[400])),
+                            Text(context.tr("刚刚", "Just now"), style: TextStyle(fontSize: 12, color: Colors.grey[400])),
                           ],
                         ),
                       ],
@@ -303,14 +306,14 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                         // 第二行：详情 (描述)
                         Text(
-                          (item as dynamic).toJson()['description'] ?? "暂无详细需求描述...",
+                          (item as dynamic).toJson()['description'] ?? context.tr("暂无详细需求描述...", "No description yet..."),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                         ),
                         // 第三行：发布者昵称
                         Text(
-                          "需求者: ${item.nickname ?? '匿名用户'}",
+                          "${context.tr('需求者', 'Viewer')}: ${item.nickname ?? context.tr('匿名用户', 'Anonymous')}",
                           style: TextStyle(fontSize: 12, color: Colors.blueGrey[600]),
                         ),
                         // 第三行：价格 距离 时间
@@ -328,12 +331,12 @@ class _SearchScreenState extends State<SearchScreen> {
                                   ? (item.distanceKm! < 1.0
                                       ? "${(item.distanceKm! * 1000).round()}m"
                                       : "${item.distanceKm!.toStringAsFixed(1)}km")
-                                  : (item.addressText ?? "附近"),
+                                  : (item.addressText ?? context.tr("附近", "Nearby")),
                               style: const TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w500),
                             ),
                             const Spacer(),
                             // 时间
-                            Text("刚刚", style: TextStyle(fontSize: 12, color: Colors.grey[400])),
+                            Text(context.tr("刚刚", "Just now"), style: TextStyle(fontSize: 12, color: Colors.grey[400])),
                           ],
                         ),
                       ],
@@ -403,7 +406,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           Text("500m", style: TextStyle(fontSize: 12, color: Colors.grey[500])),
                           const Spacer(),
                           Text(
-                            "刚刚",
+                            context.tr("刚刚", "Just now"),
                             style: TextStyle(fontSize: 12, color: Colors.grey[400]),
                           ),
                         ],

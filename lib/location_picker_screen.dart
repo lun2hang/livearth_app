@@ -7,6 +7,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:dio/dio.dart';
 import 'main.dart'; // 导入 DioClient
+import 'l10n/app_lang.dart';
 
 class SelectedLocation {
   final double lat;
@@ -58,7 +59,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   GoogleMapController? _mapController;
   late LatLng _currentCenter;
   
-  String _addressText = '正定位到当前位置...';
+  String _addressText = AppLang.tr('正定位到当前位置...', 'Locating current position...');
   String _formattedAddress = '';
   String? _placeId;
   bool _isLoadingAddress = false;
@@ -148,7 +149,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
       if (placemarks.isNotEmpty && mounted) {
         final place = placemarks.first;
-        final name = place.name ?? place.street ?? place.subLocality ?? '地图选定位置';
+        final name = place.name ?? place.street ?? place.subLocality ?? AppLang.tr('地图选定位置', 'Selected Pin');
         final parts = [
           place.subThoroughfare != null && place.thoroughfare != null
               ? '${place.subThoroughfare} ${place.thoroughfare}'
@@ -163,13 +164,13 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             : '(${target.latitude.toStringAsFixed(4)}, ${target.longitude.toStringAsFixed(4)})';
 
         setState(() {
-          _addressText = name.isNotEmpty ? name : '地图选定位置';
+          _addressText = name.isNotEmpty ? name : AppLang.tr('地图选定位置', 'Selected Pin');
           _formattedAddress = formattedStr;
           _isLoadingAddress = false;
         });
       } else if (mounted) {
         setState(() {
-          _addressText = '地图选定位置';
+          _addressText = AppLang.tr('地图选定位置', 'Selected Pin');
           _formattedAddress = '(${target.latitude.toStringAsFixed(4)}, ${target.longitude.toStringAsFixed(4)})';
           _isLoadingAddress = false;
         });
@@ -178,7 +179,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       print("逆地理编码失败: $e");
       if (mounted) {
         setState(() {
-          _addressText = '地图选定位置';
+          _addressText = AppLang.tr('地图选定位置', 'Selected Pin');
           _formattedAddress = '(${target.latitude.toStringAsFixed(4)}, ${target.longitude.toStringAsFixed(4)})';
           _isLoadingAddress = false;
         });
@@ -405,7 +406,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('选择位置', style: TextStyle(color: Colors.black)),
+        title: Text(context.tr('选择位置', 'Pick Location'), style: const TextStyle(color: Colors.black)),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -526,7 +527,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                     onSubmitted: _searchPlaces,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: '搜索地点、地标或地址 (例如 San Jose)...',
+                      hintText: context.tr('搜索地点、地标或地址 (例如 San Jose)...', 'Search place, landmark, or address...'),
                       hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
                       prefixIcon: IconButton(
                         icon: const Icon(Icons.search, color: Colors.blue),
@@ -591,9 +592,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                             ),
                           )
                         : _searchResults.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.all(16.0),
-                                child: Text('未找到相关地点，请检查拼写', style: TextStyle(color: Colors.grey)),
+                            ? Padding(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Text(context.tr('未找到相关地点，请检查拼写', 'No places found. Check your spelling.'), style: const TextStyle(color: Colors.grey)),
                               )
                             : ListView.separated(
                                 shrinkWrap: true,
@@ -653,7 +654,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            _isLoadingAddress ? '正在获取位置...' : _addressText,
+                            _isLoadingAddress ? context.tr('正在获取位置...', 'Resolving location...') : _addressText,
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -696,7 +697,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                 );
                                 Navigator.pop(context, selected);
                               },
-                        child: const Text('确认选择此位置', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        child: Text(context.tr('确认选择此位置', 'Confirm Location'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ],

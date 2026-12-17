@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'models/user_profile.dart';
 import 'main.dart'; // 导入 MockAPI
+import 'l10n/app_lang.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final String userId;
@@ -40,13 +41,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final nickname = _profile?.nickname ?? widget.initialNickname ?? '未知用户';
+    final nickname = _profile?.nickname ?? widget.initialNickname ?? context.tr('未知用户', 'Unknown User');
     final avatarUrl = _profile?.avatar ?? widget.initialAvatar;
     final username = _profile?.username ?? widget.userId;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('个人主页'),
+        title: Text(context.tr('个人主页', 'User Profile')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -124,9 +125,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "业务统计数据",
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        Text(
+                          context.tr("业务统计数据", "Activity Overview"),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         const Divider(height: 24),
                         Row(
@@ -135,21 +136,21 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             _buildStatItem(
                               icon: Icons.camera_roll_outlined,
                               iconColor: Colors.orange,
-                              label: "发布供给",
+                              label: context.tr("发布供给", "Streams"),
                               count: _profile?.historySuppliesCount ?? 0,
                             ),
                             Container(width: 1, height: 40, color: Colors.grey[200]),
                             _buildStatItem(
                               icon: Icons.lightbulb_outline,
                               iconColor: Colors.blue,
-                              label: "发布需求",
+                              label: context.tr("发布需求", "Requests"),
                               count: _profile?.historyTasksCount ?? 0,
                             ),
                             Container(width: 1, height: 40, color: Colors.grey[200]),
                             _buildStatItem(
                               icon: Icons.handshake_outlined,
                               iconColor: Colors.green,
-                              label: "成功成交",
+                              label: context.tr("成功成交", "Completed"),
                               count: _profile?.successfulDealsCount ?? 0,
                             ),
                           ],

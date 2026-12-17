@@ -5,6 +5,7 @@ import 'user_profile_screen.dart'; // 导入用户Profile视图
 import 'stripe_wallet_screen.dart'; // 导入 Stripe 支付与收款设置
 import 'models/task.dart';
 import 'main.dart'; // 导入 MockAPI
+import 'l10n/app_lang.dart';
 
 class TaskDetailScreen extends StatefulWidget {
   final Task task;
@@ -95,7 +96,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
     if (mounted) {
       setState(() {
-        _displayAddress = "位置坐标: ${_task.lat.toStringAsFixed(4)}, ${_task.lng.toStringAsFixed(4)}";
+        _displayAddress = "${AppLang.tr('位置坐标', 'Coords')}: ${_task.lat.toStringAsFixed(4)}, ${_task.lng.toStringAsFixed(4)}";
       });
     }
   }
@@ -117,22 +118,25 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       builder: (ctx) => AlertDialog(
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.warning_amber_rounded, size: 48, color: Colors.orange),
-            SizedBox(height: 16),
-            Text('取消后无法恢复，您确定要取消这个需求吗？', textAlign: TextAlign.center),
+          children: [
+            const Icon(Icons.warning_amber_rounded, size: 48, color: Colors.orange),
+            const SizedBox(height: 16),
+            Text(
+              ctx.tr('取消后无法恢复，您确定要取消这个需求吗？', 'This cannot be undone. Are you sure you want to cancel this request?'),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
         actionsAlignment: MainAxisAlignment.spaceEvenly,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('再想想'),
+            child: Text(ctx.tr('再想想', 'Keep')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('确定取消'),
+            child: Text(ctx.tr('确定取消', 'Confirm Cancel')),
           ),
         ],
       ),
@@ -146,10 +150,10 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
     if (mounted) {
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('取消成功')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('取消成功', 'Canceled'))));
         Navigator.pop(context, true);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('取消失败，请重试')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('取消失败，请重试', 'Cancellation failed. Please retry.'))));
       }
     }
   }
@@ -158,7 +162,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('需求详情'),
+        title: Text(context.tr('需求详情', 'Request Details')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -210,7 +214,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          _displayAddress.isNotEmpty ? _displayAddress : "正在解析位置...",
+                          _displayAddress.isNotEmpty ? _displayAddress : context.tr("正在解析位置...", "Resolving location..."),
                           style: TextStyle(fontSize: 13, color: Colors.grey[700]),
                         ),
                       ),
@@ -258,7 +262,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              _task.nickname ?? "匿名用户",
+                              _task.nickname ?? context.tr("匿名用户", "Anonymous"),
                               style: TextStyle(fontSize: 13, color: Colors.grey[700], decoration: TextDecoration.underline),
                             ),
                           ],
@@ -297,10 +301,10 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("详情", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(context.tr("详情", "Details"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Text(
-                    _task.description?.isNotEmpty == true ? _task.description! : "暂无描述",
+                    _task.description?.isNotEmpty == true ? _task.description! : context.tr("暂无描述", "No description"),
                     style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.5),
                   ),
                 ],
@@ -320,9 +324,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 children: [
                   _buildInfoRow(Icons.lightbulb_outline, "ID", "${_task.id}"),
                   const Divider(height: 24),
-                  _buildInfoRow(Icons.access_time, "发布时间", _formatTime(_task.createdAt)),
+                  _buildInfoRow(Icons.access_time, context.tr("发布时间", "Posted At"), _formatTime(_task.createdAt)),
                   const Divider(height: 24),
-                  _buildInfoRow(Icons.timer_outlined, "有效期", "${_formatTime(_task.validFrom)}\n至 ${_formatTime(_task.validTo)}"),
+                  _buildInfoRow(
+                    Icons.timer_outlined,
+                    context.tr("有效期", "Schedule"),
+                    "${_formatTime(_task.validFrom)}\n${context.tr('至', 'to')} ${_formatTime(_task.validTo)}",
+                  ),
                 ],
               ),
             ),
@@ -356,7 +364,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
           child: _isLoading
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('取消需求', style: TextStyle(fontSize: 16)),
+              : Text(context.tr('取消需求', 'Cancel Request'), style: const TextStyle(fontSize: 16)),
         ),
       );
     }
@@ -376,17 +384,22 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 final goOnboard = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('需要设置收款账户'),
-                    content: const Text('根据合规要求，接单前请先设置您的 Stripe Connect 收款账户，以确保服务完成后能正常接收美元结算。'),
+                    title: Text(ctx.tr('需要设置收款账户', 'Payout Account Required')),
+                    content: Text(
+                      ctx.tr(
+                        '根据合规要求，接单前请先设置您的 Stripe Connect 收款账户，以确保服务完成后能正常接收美元结算。',
+                        'Before accepting requests, please set up your Stripe Connect payout account so you can receive USD payouts upon completion.',
+                      ),
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('稍后再说'),
+                        child: Text(ctx.tr('稍后再说', 'Later')),
                       ),
                       ElevatedButton(
                         onPressed: () => Navigator.pop(ctx, true),
                         style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
-                        child: const Text('去设置收款账户'),
+                        child: Text(ctx.tr('去设置收款账户', 'Set Up Payouts')),
                       ),
                     ],
                   ),
@@ -405,12 +418,15 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 setState(() => _isLoading = false);
                 if (success) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('接单成功！买家资金已预授权冻结'), backgroundColor: Colors.green),
+                    SnackBar(
+                      content: Text(context.tr('接单成功！买家资金已预授权冻结', 'Request accepted! Viewer funds pre-authorized.')),
+                      backgroundColor: Colors.green,
+                    ),
                   );
                   Navigator.pop(context);
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(errMsg ?? '接单失败，请重试'), backgroundColor: Colors.red),
+                    SnackBar(content: Text(errMsg ?? context.tr('接单失败，请重试', 'Failed to accept request.')), backgroundColor: Colors.red),
                   );
                 }
               }
@@ -423,7 +439,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       ),
       child: _isLoading
           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-          : const Text('立即接单', style: TextStyle(fontSize: 16)),
+          : Text(context.tr('立即接单', 'Accept Request'), style: const TextStyle(fontSize: 16)),
     );
   }
 
