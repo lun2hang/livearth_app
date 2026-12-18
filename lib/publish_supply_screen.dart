@@ -194,7 +194,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('发布供给', 'Publish Live Stream')),
+        title: Text(context.tr('发布验看服务', 'Offer Local Inspection')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -246,7 +246,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                 controller: _titleController,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 decoration: InputDecoration(
-                  hintText: context.tr('你能播什么？', 'What can you stream live?'),
+                  hintText: context.tr('能覆盖哪片区域的现场验看？（如：曼哈顿看房代签到）', 'Area & inspections you cover (e.g. Manhattan apt checks)'),
                   hintStyle: TextStyle(color: Colors.grey[400], fontWeight: FontWeight.normal),
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
@@ -383,7 +383,7 @@ class _PublishSupplyScreenState extends State<PublishSupplyScreen> {
                 maxLines: 5,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  hintText: context.tr('补充直播视角或服务细节...', 'Describe the view or live stream details...'),
+                  hintText: context.tr('介绍你的本地优势、可核查项目与响应时间...', 'Share your local area, checks supported, and availability...'),
                   hintStyle: TextStyle(color: Colors.grey[400]),
                   border: InputBorder.none,
                 ),

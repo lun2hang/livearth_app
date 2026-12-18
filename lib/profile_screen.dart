@@ -267,10 +267,8 @@ class ProfileScreenState extends State<ProfileScreen> {
     await RtmManager().logout();
     CallScreen.clearEnteredCache();
 
-    // 清除本地存储（保留已选语言偏好）
-    final savedLang = AppLang.languageCode;
+    // 清除本地存储
     await _storage.deleteAll();
-    await AppLang.setLanguage(savedLang);
     // 断开连接
     await _googleSignIn.disconnect();
     await FacebookAuth.instance.logOut();
@@ -675,12 +673,15 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            context.tr('欢迎来到 Livearth', 'Welcome to Livearth'),
+                            context.tr('欢迎来到 LocalEyes', 'Welcome to LocalEyes'),
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.inkPrimary),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            context.tr('登录即可发布需求、开启直播与绑定支付账户', 'Sign in to post requests, go live, and set up payouts'),
+                            context.tr(
+                              '签合同打款前，派当地人替你实时现场验看 · Stripe 资金托管',
+                              'Independent local eyes before you sign or wire · Stripe escrow',
+                            ),
                             textAlign: TextAlign.center,
                             style: const TextStyle(fontSize: 13, color: AppTheme.inkSecondary),
                           ),
@@ -778,65 +779,6 @@ class ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // [区域 2.5] 语言设置 Bento 卡片 (中文 / English 实时切换)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppTheme.cardBg,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.cardBorder),
-                  boxShadow: AppTheme.softCardShadow,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.language_rounded, color: Color(0xFF0EA5E9), size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.tr('语言设置', 'Language'),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.inkPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            context.tr('当前：简体中文', 'Current: English'),
-                            style: const TextStyle(fontSize: 12, color: AppTheme.inkSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECEAE3),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildLangOption(label: '中文', code: 'zh'),
-                          _buildLangOption(label: 'EN', code: 'en'),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 14),
 
               // [区域 3] Bento 功能宫格入口
@@ -851,20 +793,20 @@ class ProfileScreenState extends State<ProfileScreen> {
                   _buildGridItem(
                     context,
                     Icons.videocam_outlined,
-                    context.tr('我发布的供给', 'My Streams'),
+                    context.tr('我的验看服务', 'My Local Services'),
                     AppTheme.streamCoral,
                     () => _handleGridItemTap(
-                      context.tr('我发布的供给', 'My Streams'),
+                      context.tr('我的验看服务', 'My Local Services'),
                       MockAPI.fetchUserSupplies,
                     ),
                   ),
                   _buildGridItem(
                     context,
                     Icons.lightbulb_outline_rounded,
-                    context.tr('我发布的需求', 'My Requests'),
+                    context.tr('我的验看需求', 'My Requests'),
                     AppTheme.watchBlue,
                     () => _handleGridItemTap(
-                      context.tr('我发布的需求', 'My Requests'),
+                      context.tr('我的验看需求', 'My Requests'),
                       MockAPI.fetchUserTasks,
                     ),
                   ),
@@ -925,29 +867,6 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLangOption({required String label, required String code}) {
-    final bool selected = AppLangScope.of(context).languageCode == code;
-    return GestureDetector(
-      onTap: () => AppLang.setLanguage(code),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.watchBlue : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : AppTheme.inkSecondary,
           ),
         ),
       ),

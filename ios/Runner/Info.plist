@@ -5,7 +5,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Livearth</string>
+		<string>LocalEyes</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -104,18 +104,18 @@
 		<key>FacebookClientToken</key>
 		<string>c8f88a4a36a394e4aa81029a3a7907bb</string>
 		<key>FacebookDisplayName</key>
-		<string>Livearth</string>
+		<string>LocalEyes</string>
 		<key>LSApplicationQueriesSchemes</key>
 		<array>
 			<string>fbapi</string>
 			<string>fb-messenger-share-api</string>
 		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>我们需要您的位置信息以在地图上展示您的定位、选择发布地点及计算距离。</string>
+		<string>LocalEyes uses your location to show your position on the map, pick inspection addresses, and calculate distances.</string>
 		<key>NSCameraUsageDescription</key>
-		<string>此应用需要相机权限来拍摄和设置用户头像。</string>
+		<string>LocalEyes needs camera access for live on-site video inspections and setting your profile photo.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>此应用需要相册权限来选择和设置用户头像。</string>
+		<string>LocalEyes needs photo library access to upload cover photos and set your profile photo.</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
 		<key>UIViewControllerBasedStatusBarAppearance</key>

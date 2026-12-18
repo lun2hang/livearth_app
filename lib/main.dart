@@ -455,7 +455,7 @@ class MyApp extends StatelessWidget {
         valueListenable: AppLang.localeNotifier,
         builder: (context, locale, _) {
           return MaterialApp(
-            title: 'Livearth',
+            title: 'LocalEyes',
             locale: locale,
             debugShowCheckedModeBanner: false,
             theme: AppTheme.buildTheme(),
@@ -1072,28 +1072,46 @@ class _MainScreenState extends State<MainScreen> {
         children: [
           Row(
             children: [
-              // 品牌标识
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  gradient: AppTheme.roleGradient(_isConsumerMode),
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: [
-                    BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.28),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
+              // 品牌标识 (取景框 + 绿色在场认证点)
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.roleGradient(_isConsumerMode),
+                      borderRadius: BorderRadius.circular(11),
+                      boxShadow: [
+                        BoxShadow(
+                          color: primaryColor.withValues(alpha: 0.28),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: const Icon(Icons.public_rounded, color: Colors.white, size: 18),
+                    child: const Icon(Icons.center_focus_strong_rounded, color: Colors.white, size: 18),
+                  ),
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: AppTheme.successGreen,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppTheme.canvasBg, width: 1.8),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(width: 9),
               const Text(
-                'Livearth',
+                'LocalEyes',
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: 21,
                   fontWeight: FontWeight.w900,
                   color: AppTheme.inkPrimary,
                   letterSpacing: -0.6,
@@ -1124,8 +1142,8 @@ class _MainScreenState extends State<MainScreen> {
                   Expanded(
                     child: Text(
                       _isConsumerMode
-                          ? context.tr('想去看看哪里的现场？搜索地点或主播...', 'Where to explore live? Search spots or hosts...')
-                          : context.tr('搜索附近正在寻找直播的需求...', 'Search nearby live stream requests...'),
+                          ? context.tr('搜地址/商圈，找当地人实时验房验车...', 'Search address for live apt or car checks...')
+                          : context.tr('搜附近待核验的看房、验车或巡检需求...', 'Search nearby verification requests...'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1142,7 +1160,7 @@ class _MainScreenState extends State<MainScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      _isConsumerMode ? context.tr('供给', 'Live') : context.tr('需求', 'Requests'),
+                      _isConsumerMode ? context.tr('验看员', 'Locals') : context.tr('验看单', 'Tasks'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -1171,14 +1189,14 @@ class _MainScreenState extends State<MainScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildRoleSegmentButton(
-            label: context.tr('我要看', 'Watch'),
-            icon: Icons.visibility_rounded,
+            label: context.tr('找人验看', 'Hire Eyes'),
+            icon: Icons.verified_user_rounded,
             selected: _isConsumerMode,
             activeColor: AppTheme.watchBlue,
             onTap: () => _setRole(true),
           ),
           _buildRoleSegmentButton(
-            label: context.tr('我要播', 'Stream'),
+            label: context.tr('接单赚钱', 'Earn Local'),
             icon: Icons.videocam_rounded,
             selected: !_isConsumerMode,
             activeColor: AppTheme.streamCoral,
@@ -1262,7 +1280,7 @@ class _MainScreenState extends State<MainScreen> {
               child: Row(
                 children: [
                   Text(
-                    _isConsumerMode ? context.tr('附近实景直播', 'Nearby Live Streams') : context.tr('附近实时需求', 'Nearby Live Requests'),
+                    _isConsumerMode ? context.tr('附近可预约验看员', 'Verified Locals Nearby') : context.tr('附近待验看需求', 'Open Verification Requests'),
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -1387,8 +1405,8 @@ class _MainScreenState extends State<MainScreen> {
                 Expanded(
                   child: Text(
                     context.tr(
-                      '展开实景地图（当前 $itemCount 个${_isConsumerMode ? '供给' : '需求'}点位）',
-                      'Expand Live Map ($itemCount ${_isConsumerMode ? 'streams' : 'requests'} nearby)',
+                      '展开实景地图（当前 $itemCount 个${_isConsumerMode ? '验看员' : '验看单'}点位）',
+                      'Expand Live Map ($itemCount ${_isConsumerMode ? 'locals' : 'requests'} nearby)',
                     ),
                     style: const TextStyle(
                       fontSize: 13,
@@ -1472,7 +1490,7 @@ class _MainScreenState extends State<MainScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${_isConsumerMode ? context.tr('直播供给', 'Live') : context.tr('观众需求', 'Requests')} · $itemCount',
+                        '${_isConsumerMode ? context.tr('可预约验看', 'Locals') : context.tr('待验看需求', 'Requests')} · $itemCount',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary),
                       ),
                     ],
@@ -1586,13 +1604,13 @@ class _MainScreenState extends State<MainScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppTheme.liveRed,
+                            color: AppTheme.successGreen,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.circle, size: 6, color: Colors.white),
+                              Icon(Icons.verified_rounded, size: 9, color: Colors.white),
                               SizedBox(width: 3),
                               Text(
                                 'LIVE',
@@ -1728,7 +1746,7 @@ class _MainScreenState extends State<MainScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            context.tr('求看', 'ASK'),
+                            context.tr('待验看', 'VERIFY'),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 9.5,
@@ -1937,8 +1955,8 @@ class _MainScreenState extends State<MainScreen> {
           Text(
             errorMsg ??
                 (_isConsumerMode
-                    ? context.tr('附近暂时没有正在发布的直播供给', 'No live streams nearby yet')
-                    : context.tr('附近暂时没有待接单的求看需求', 'No open live requests nearby yet')),
+                    ? context.tr('附近暂时没有可预约的当地验看员', 'No verified locals nearby yet')
+                    : context.tr('附近暂时没有待接单的验看需求', 'No open verification requests nearby yet')),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 14,
@@ -1948,7 +1966,7 @@ class _MainScreenState extends State<MainScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            context.tr('下拉刷新或点击底部「+」发布第一条现场动态', 'Pull to refresh or tap "+" to post one'),
+            context.tr('下拉刷新或点击底部「+」发布第一条现场验看单', 'Pull to refresh or tap "+" to post a live check'),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12.5, color: AppTheme.inkSecondary),
           ),

@@ -89,8 +89,8 @@ class _SearchScreenState extends State<SearchScreen> {
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
             hintText: widget.isConsumerMode
-                ? context.tr("搜索感兴趣的地点或供给...", "Search locations or live streams...")
-                : context.tr("搜索附近的任务需求...", "Search nearby live requests..."),
+                ? context.tr("搜地址/商圈，找当地验看员...", "Search address or local inspector...")
+                : context.tr("搜附近待核验的看房/验车需求...", "Search nearby verification requests..."),
             border: InputBorder.none,
             hintStyle: TextStyle(color: Colors.grey[400]),
           ),

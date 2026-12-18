@@ -111,7 +111,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  context.tr("创建 Livearth 账号", "Create your Livearth Account"),
+                  context.tr("创建 LocalEyes 账号", "Create your LocalEyes Account"),
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),

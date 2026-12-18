@@ -201,7 +201,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('发布需求', 'Post Live Request')),
+        title: Text(context.tr('发布验看需求', 'Post Verification Request')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
@@ -253,7 +253,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                 controller: _titleController,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 decoration: InputDecoration(
-                  hintText: context.tr('想看什么？', 'What do you want to see live?'),
+                  hintText: context.tr('想验看什么？（如：纽约公寓排雷 / 二手车冷启动）', 'What to verify live? (e.g. NYC apt, used car)'),
                   hintStyle: TextStyle(color: Colors.grey[400], fontWeight: FontWeight.normal),
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
@@ -390,7 +390,7 @@ class _PublishTaskScreenState extends State<PublishTaskScreen> {
                 maxLines: 5,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  hintText: context.tr('补充现场细节或具体要求...', 'Add details or specific things to show...'),
+                  hintText: context.tr('写明重点核查项（如：测水压、开窗噪音、车架号、夜间治安）...', 'List key checks (water pressure, noise, VIN, street safety)...'),
                   hintStyle: TextStyle(color: Colors.grey[400]),
                   border: InputBorder.none,
                 ),

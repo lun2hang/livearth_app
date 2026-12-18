@@ -44,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildSocialLoginButton(
-                    text: context.tr('使用 Livearth 登录', 'Continue with Livearth'),
+                    text: context.tr('使用 LocalEyes 登录', 'Continue with LocalEyes'),
                     icon: Icons.email,
                     onPressed: () async {
                       final result = await Navigator.push(
@@ -154,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: Text(context.tr('注册 Livearth 账户', 'Create a Livearth Account')),
+              child: Text(context.tr('注册 LocalEyes 账户', 'Create a LocalEyes Account')),
             ),
           ),
         ],

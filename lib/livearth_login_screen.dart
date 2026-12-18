@@ -95,7 +95,7 @@ class _LivearthLoginScreenState extends State<LivearthLoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('Livearth 登录', 'Sign In to Livearth')),
+        title: Text(context.tr('LocalEyes 登录', 'Sign In to LocalEyes')),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,

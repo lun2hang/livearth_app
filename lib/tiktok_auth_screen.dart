@@ -40,7 +40,7 @@ class TikTokAuthScreen extends StatelessWidget {
             const Icon(Icons.music_note, size: 48, color: Colors.black),
             const SizedBox(height: 16),
             Text(
-              context.tr('Livearth 想要访问你的 TikTok 账号', 'Livearth wants to access your TikTok account'),
+              context.tr('LocalEyes 想要访问你的 TikTok 账号', 'LocalEyes wants to access your TikTok account'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 22,
@@ -49,7 +49,7 @@ class TikTokAuthScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              context.tr('这会将你的 TikTok 账号与 Livearth 连接。', 'This will link your TikTok account with Livearth.'),
+              context.tr('这会将你的 TikTok 账号与 LocalEyes 连接。', 'This will link your TikTok account with LocalEyes.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
