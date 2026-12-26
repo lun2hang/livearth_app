@@ -23,7 +23,6 @@ class OrderWithDetails {
   final UserInfo consumer;
   final UserInfo provider;
   final int? taskId;
-  final int? supplyId;
   final double amount;
   final String currency;
   final int amountCents;
@@ -38,13 +37,17 @@ class OrderWithDetails {
   final String? disputeReason;
   final String createdAt;
   final String? startTime;
+  final String? itemTitle;
+  final String? itemAddress;
+  final String? itemDescription;
+  final String? itemCategory;
+  final int? durationMinutes;
 
   OrderWithDetails({
     required this.id,
     required this.consumer,
     required this.provider,
     this.taskId,
-    this.supplyId,
     required this.amount,
     this.currency = 'usd',
     this.amountCents = 0,
@@ -59,6 +62,11 @@ class OrderWithDetails {
     this.disputeReason,
     required this.createdAt,
     this.startTime,
+    this.itemTitle,
+    this.itemAddress,
+    this.itemDescription,
+    this.itemCategory,
+    this.durationMinutes,
   });
 
   factory OrderWithDetails.fromJson(Map<String, dynamic> json) {
@@ -72,7 +80,6 @@ class OrderWithDetails {
           ? UserInfo.fromJson(json['provider'] as Map<String, dynamic>)
           : UserInfo(id: "unknown", username: AppLang.tr("未知用户", "Unknown User")),
       taskId: json['task_id'] as int?,
-      supplyId: json['supply_id'] as int?,
       amount: amountVal,
       currency: json['currency'] as String? ?? 'usd',
       amountCents: (json['amount_cents'] as num?)?.toInt() ?? (amountVal * 100).round(),
@@ -87,6 +94,11 @@ class OrderWithDetails {
       disputeReason: json['dispute_reason'] as String?,
       createdAt: json['created_at'] as String,
       startTime: json['start_time'] as String?,
+      itemTitle: json['item_title'] as String?,
+      itemAddress: json['item_address'] as String?,
+      itemDescription: json['item_description'] as String?,
+      itemCategory: json['item_category'] as String?,
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt(),
     );
   }
 }

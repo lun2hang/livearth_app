@@ -8,6 +8,10 @@ class Task {
   final String? addressText;
   final String? placeId;
   final String? formattedAddress;
+  final String category;
+  final int durationMinutes;
+  final String accessType;
+  final String? unitNote;
   final double? distanceKm;
   final double budget;
   final String status;
@@ -28,6 +32,10 @@ class Task {
     this.addressText,
     this.placeId,
     this.formattedAddress,
+    this.category = 'onsite',
+    this.durationMinutes = 30,
+    this.accessType = 'meet_host',
+    this.unitNote,
     this.distanceKm,
     required this.budget,
     required this.status,
@@ -50,6 +58,10 @@ class Task {
       addressText: json['address_text'] as String?,
       placeId: json['place_id'] as String?,
       formattedAddress: json['formatted_address'] as String?,
+      category: json['category'] as String? ?? 'onsite',
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 30,
+      accessType: json['access_type'] as String? ?? 'meet_host',
+      unitNote: json['unit_note'] as String?,
       distanceKm: (json['distance_km'] as num?)?.toDouble(),
       budget: (json['budget'] as num).toDouble(),
       status: json['status'] as String,
@@ -73,6 +85,10 @@ class Task {
       'address_text': addressText,
       'place_id': placeId,
       'formatted_address': formattedAddress,
+      'category': category,
+      'duration_minutes': durationMinutes,
+      'access_type': accessType,
+      'unit_note': unitNote,
       'budget': budget,
       'status': status,
       'created_at': createdAt,

@@ -134,23 +134,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
                             _buildStatItem(
-                              icon: Icons.camera_roll_outlined,
-                              iconColor: Colors.orange,
-                              label: context.tr("发布供给", "Streams"),
-                              count: _profile?.historySuppliesCount ?? 0,
-                            ),
-                            Container(width: 1, height: 40, color: Colors.grey[200]),
-                            _buildStatItem(
-                              icon: Icons.lightbulb_outline,
+                              icon: Icons.assignment_outlined,
                               iconColor: Colors.blue,
-                              label: context.tr("发布需求", "Requests"),
+                              label: 'Requests',
                               count: _profile?.historyTasksCount ?? 0,
                             ),
                             Container(width: 1, height: 40, color: Colors.grey[200]),
                             _buildStatItem(
-                              icon: Icons.handshake_outlined,
+                              icon: Icons.verified_rounded,
                               iconColor: Colors.green,
-                              label: context.tr("成功成交", "Completed"),
+                              label: 'Completed',
                               count: _profile?.successfulDealsCount ?? 0,
                             ),
                           ],

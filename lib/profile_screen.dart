@@ -10,10 +10,10 @@ import 'login_screen.dart'; // 导入新的登录页面
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api/dio_client.dart';
 import 'history_screen.dart'; // 导入历史记录页面
-import 'user_profile_screen.dart'; // 导入用户Profile页面
 import 'stripe_wallet_screen.dart'; // 导入 Stripe 支付与收款设置页面
 import 'main.dart'; // 导入 MockAPI
-import 'order_list_screen.dart'; // 导入订单列表页面
+import 'models/order.dart';
+import 'models/stripe_model.dart';
 import 'chat_screen.dart'; // 导入 RtmManager
 import 'call_screen.dart'; // 导入 CallScreen 清理已进入直播间缓存
 import 'services/location_service.dart';
@@ -46,6 +46,11 @@ class ProfileScreenState extends State<ProfileScreen> {
   String? _location;
   
   bool _isUploadingAvatar = false;
+  StripeStatusResponse? _stripeStatus;
+  double _totalEarnedUsd = 0.0;
+  double _inEscrowUsd = 0.0;
+  int _completedJobs = 0;
+
   final GoogleSignIn _googleSignIn = GoogleSignIn();
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
@@ -56,6 +61,47 @@ class ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _initUserState();
+  }
+
+  Future<void> _loadDashboardMetrics() async {
+    if (!_isLoggedIn || _userId == null) return;
+    try {
+      final results = await Future.wait([
+        MockAPI.fetchStripeStatus(),
+        MockAPI.fetchUserOrders(),
+      ]);
+      final stripeStatus = results[0] as StripeStatusResponse?;
+      final orders = results[1] as List<OrderWithDetails>;
+
+      double earned = 0.0;
+      double escrow = 0.0;
+      int completed = 0;
+
+      for (final o in orders) {
+        if (o.provider.id != _userId) continue;
+        final netUsd = o.providerPayoutCents > 0
+            ? o.providerPayoutCents / 100.0
+            : o.amount * 0.95;
+        if (o.status == 'completed' || o.status == 'paid') {
+          earned += netUsd;
+          completed += 1;
+        } else if (o.status == 'pending_settlement' ||
+            o.status == 'live_end' ||
+            o.status == 'live_start' ||
+            o.status == 'matched') {
+          escrow += netUsd;
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _stripeStatus = stripeStatus;
+          _totalEarnedUsd = earned;
+          _inEscrowUsd = escrow;
+          _completedJobs = completed;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _initUserState() async {
@@ -82,6 +128,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           _avatarUrl = avatar;
           _location = location;
         });
+        _loadDashboardMetrics();
       }
       return;
     }
@@ -279,6 +326,10 @@ class ProfileScreenState extends State<ProfileScreen> {
       _email = null;
       _avatarUrl = null;
       _location = null;
+      _stripeStatus = null;
+      _totalEarnedUsd = 0.0;
+      _inEscrowUsd = 0.0;
+      _completedJobs = 0;
     });
     widget.onStateChanged?.call();
   }
@@ -338,40 +389,6 @@ class ProfileScreenState extends State<ProfileScreen> {
         MaterialPageRoute(
           builder: (context) => HistoryScreen(title: title, onLoad: fetcher),
         ),
-      );
-    }
-  }
-
-  // 处理订单历史点击
-  Future<void> _handleOrderHistoryTap() async {
-    if (!_isLoggedIn) {
-      final result = await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
-      );
-      
-      if (result != null) {
-        if (result is GoogleSignInAccount) {
-          await _authenticateWithGoogle(result);
-        } else if (result is AccessToken) {
-          await _authenticateWithFacebook(result);
-        } else if (result is Map) {
-          setState(() {
-            _userId = result['user_id'];
-            _username = result['username'];
-            _email = result['email'];
-            _avatarUrl = result['avatar'];
-          });
-        }
-      } else {
-        return;
-      }
-    }
-
-    if (mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const OrderListScreen()),
       );
     }
   }
@@ -566,10 +583,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
 
-              // [区域 1] 顶部用户 Bento 卡片
+              // [区域 1] 顶部紧凑用户 Bento 卡片
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: _isLoggedIn ? 18 : 24,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.cardBg,
                   borderRadius: BorderRadius.circular(24),
@@ -577,7 +597,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                   boxShadow: AppTheme.softCardShadow,
                 ),
                 child: _isLoggedIn
-                    ? Column(
+                    ? Row(
                         children: [
                           GestureDetector(
                             onTap: _showImageSourceDialog,
@@ -585,19 +605,17 @@ class ProfileScreenState extends State<ProfileScreen> {
                               alignment: Alignment.center,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
+                                  padding: const EdgeInsets.all(2.5),
+                                  decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    gradient: LinearGradient(
-                                      colors: [AppTheme.watchBlue, AppTheme.streamCoral],
-                                    ),
+                                    border: Border.all(color: AppTheme.cardBorder, width: 2),
                                   ),
                                   child: CircleAvatar(
                                     backgroundColor: AppTheme.canvasBg,
                                     backgroundImage: _avatarUrl != null ? NetworkImage(_avatarUrl!) : null,
-                                    radius: 40,
+                                    radius: 32,
                                     child: _avatarUrl == null
-                                        ? const Icon(Icons.person_rounded, size: 40, color: AppTheme.inkMuted)
+                                        ? const Icon(Icons.person_rounded, size: 32, color: AppTheme.inkMuted)
                                         : null,
                                   ),
                                 ),
@@ -605,19 +623,19 @@ class ProfileScreenState extends State<ProfileScreen> {
                                   right: 0,
                                   bottom: 0,
                                   child: Container(
-                                    padding: const EdgeInsets.all(6),
+                                    padding: const EdgeInsets.all(5),
                                     decoration: BoxDecoration(
                                       color: AppTheme.inkPrimary,
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2),
+                                      border: Border.all(color: Colors.white, width: 1.8),
                                     ),
-                                    child: const Icon(Icons.camera_alt_rounded, size: 13, color: Colors.white),
+                                    child: const Icon(Icons.camera_alt_rounded, size: 11, color: Colors.white),
                                   ),
                                 ),
                                 if (_isUploadingAvatar)
                                   Container(
-                                    width: 86,
-                                    height: 86,
+                                    width: 68,
+                                    height: 68,
                                     decoration: BoxDecoration(
                                       color: Colors.black.withValues(alpha: 0.45),
                                       shape: BoxShape.circle,
@@ -629,34 +647,69 @@ class ProfileScreenState extends State<ProfileScreen> {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _username ?? context.tr('无昵称', 'No Nickname'),
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.inkPrimary,
-                            ),
-                          ),
-                          if (_email != null && _email!.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              _email!,
-                              style: const TextStyle(fontSize: 13, color: AppTheme.inkSecondary),
-                            ),
-                          ],
-                          const SizedBox(height: 14),
-                          OutlinedButton(
-                            onPressed: _handleSignOut,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.inkSecondary,
-                              side: const BorderSide(color: AppTheme.cardBorder),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                            ),
-                            child: Text(
-                              context.tr('退出登录', 'Sign Out'),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _username ?? 'No Nickname',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.inkPrimary,
+                                  ),
+                                ),
+                                if (_email != null && _email!.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _email!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12.5, color: AppTheme.inkSecondary),
+                                  ),
+                                ],
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: (_stripeStatus?.stripeConnectOnboarded == true
+                                            ? AppTheme.successGreen
+                                            : AppTheme.watchBlue)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _stripeStatus?.stripeConnectOnboarded == true
+                                            ? Icons.verified_rounded
+                                            : Icons.person_rounded,
+                                        size: 12,
+                                        color: _stripeStatus?.stripeConnectOnboarded == true
+                                            ? AppTheme.successGreen
+                                            : AppTheme.watchBlue,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _stripeStatus?.stripeConnectOnboarded == true
+                                            ? 'Verified Inspector'
+                                            : 'LocalEyes Member',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: _stripeStatus?.stripeConnectOnboarded == true
+                                              ? AppTheme.successGreen
+                                              : AppTheme.watchBlue,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -672,18 +725,15 @@ class ProfileScreenState extends State<ProfileScreen> {
                             child: const Icon(Icons.person_outline_rounded, size: 36, color: AppTheme.watchBlue),
                           ),
                           const SizedBox(height: 12),
-                          Text(
-                            context.tr('欢迎来到 LocalEyes', 'Welcome to LocalEyes'),
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.inkPrimary),
+                          const Text(
+                            'Welcome to LocalEyes',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.inkPrimary),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            context.tr(
-                              '签合同打款前，派当地人替你实时现场验看 · Stripe 资金托管',
-                              'Independent local eyes before you sign or wire · Stripe escrow',
-                            ),
+                          const Text(
+                            'Independent local eyes before you sign or wire · Stripe escrow',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 13, color: AppTheme.inkSecondary),
+                            style: TextStyle(fontSize: 13, color: AppTheme.inkSecondary),
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton(
@@ -714,21 +764,28 @@ class ProfileScreenState extends State<ProfileScreen> {
                                     _avatarUrl = result['avatar'];
                                   });
                                   await _initRtmAfterLogin();
+                                  await _loadDashboardMetrics();
                                   widget.onStateChanged?.call();
                                 }
                               }
                             },
-                            child: Text(
-                              context.tr('登录 / 注册', 'Sign In / Sign Up'),
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                            child: const Text(
+                              'Sign In / Sign Up',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],
                       ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // [区域 2] 定位 Bento 卡片
+              // [区域 2] 赚钱者核心区：Earnings & Wallet 就绪状态卡
+              if (_isLoggedIn) ...[
+                _buildEarningsWalletCard(),
+                const SizedBox(height: 12),
+              ],
+
+              // [区域 3] 定位 Bento 卡片
               Material(
                 color: AppTheme.cardBg,
                 borderRadius: BorderRadius.circular(20),
@@ -747,23 +804,23 @@ class ProfileScreenState extends State<ProfileScreen> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: AppTheme.watchBlue.withValues(alpha: 0.1),
+                            color: AppTheme.canvasBg,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.my_location_rounded, color: AppTheme.watchBlue, size: 20),
+                          child: const Icon(Icons.my_location_rounded, color: AppTheme.inkPrimary, size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                context.tr('当前位置', 'Current Location'),
-                                style: const TextStyle(fontSize: 12, color: AppTheme.inkSecondary),
+                              const Text(
+                                'Current Location',
+                                style: TextStyle(fontSize: 12, color: AppTheme.inkSecondary),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                _location ?? context.tr('点击获取当前城市', 'Tap to locate your city'),
+                                _location ?? 'Tap to locate your city',
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
@@ -779,9 +836,9 @@ class ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // [区域 3] Bento 功能宫格入口
+              // [区域 4] 发单 & 接单对称双入口
               GridView.count(
                 shrinkWrap: true,
                 crossAxisCount: 2,
@@ -792,83 +849,229 @@ class ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   _buildGridItem(
                     context,
-                    Icons.videocam_outlined,
-                    context.tr('我的验看服务', 'My Local Services'),
-                    AppTheme.streamCoral,
+                    Icons.assignment_outlined,
+                    'My Requests',
+                    AppTheme.inkPrimary,
                     () => _handleGridItemTap(
-                      context.tr('我的验看服务', 'My Local Services'),
-                      MockAPI.fetchUserSupplies,
-                    ),
-                  ),
-                  _buildGridItem(
-                    context,
-                    Icons.lightbulb_outline_rounded,
-                    context.tr('我的验看需求', 'My Requests'),
-                    AppTheme.watchBlue,
-                    () => _handleGridItemTap(
-                      context.tr('我的验看需求', 'My Requests'),
+                      'My Requests',
                       MockAPI.fetchUserTasks,
                     ),
                   ),
                   _buildGridItem(
                     context,
-                    Icons.payment_rounded,
-                    context.tr('支付与收款设置', 'Payments & Payouts'),
-                    AppTheme.successGreen,
-                    () {
-                      if (_isLoggedIn) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const StripeWalletScreen()),
-                        );
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(context.tr("请先登录后再设置支付与收款账户", "Please sign in to set up payments & payouts")),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                  _buildGridItem(
-                    context,
-                    Icons.bar_chart_rounded,
-                    context.tr('历史统计数据', 'Activity Stats'),
-                    const Color(0xFF7C3AED),
-                    () {
-                      if (_userId != null) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => UserProfileScreen(
-                              userId: _userId!,
-                              initialNickname: _username,
-                              initialAvatar: _avatarUrl,
-                            ),
-                          ),
-                        );
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(context.tr("请先登录后查看历史统计数据", "Please sign in to view your stats")),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                  _buildGridItem(
-                    context,
-                    Icons.receipt_long_rounded,
-                    context.tr('全部历史订单', 'Order History'),
+                    Icons.verified_user_outlined,
+                    'My Inspections',
                     AppTheme.inkPrimary,
-                    _handleOrderHistoryTap,
-                    showBadge: true,
+                    () => _handleGridItemTap(
+                      'My Inspections',
+                      () async {
+                        final orders = await MockAPI.fetchUserOrders();
+                        return orders.where((o) => o.provider.id == _userId).toList();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+
+              if (_isLoggedIn) ...[
+                const SizedBox(height: 18),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _handleSignOut,
+                    icon: const Icon(Icons.logout_rounded, size: 16, color: AppTheme.inkMuted),
+                    label: const Text(
+                      'Sign Out',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.inkMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEarningsWalletCard() {
+    final hasCard = _stripeStatus?.hasPaymentMethod == true;
+    final hasPayout = _stripeStatus?.stripeConnectOnboarded == true;
+
+    return Material(
+      color: AppTheme.cardBg,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const StripeWalletScreen()),
+          );
+          if (mounted) _loadDashboardMetrics();
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.cardBorder),
+            boxShadow: AppTheme.softCardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.canvasBg,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: AppTheme.inkPrimary,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'Earnings & Wallet',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.inkPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  const Text(
+                    'Manage',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.watchBlue,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.watchBlue),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.canvasBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    _buildMetricColumn(
+                      value: '\$${_totalEarnedUsd.toStringAsFixed(0)}',
+                      label: 'Total Earned',
+                      valueColor: AppTheme.verified,
+                    ),
+                    Container(width: 1, height: 28, color: AppTheme.cardBorder),
+                    _buildMetricColumn(
+                      value: '\$${_inEscrowUsd.toStringAsFixed(0)}',
+                      label: 'In Escrow',
+                      valueColor: AppTheme.warning,
+                    ),
+                    Container(width: 1, height: 28, color: AppTheme.cardBorder),
+                    _buildMetricColumn(
+                      value: '$_completedJobs',
+                      label: 'Jobs Done',
+                      valueColor: AppTheme.inkPrimary,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildStatusPill(
+                      label: hasCard ? 'Card Linked' : 'Add Pay Card',
+                      ok: hasCard,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildStatusPill(
+                      label: hasPayout ? 'Payouts Verified' : 'Set Up Payouts',
+                      ok: hasPayout,
+                    ),
                   ),
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMetricColumn({
+    required String value,
+    required String label,
+    required Color valueColor,
+  }) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              color: valueColor,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.inkSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusPill({required String label, required bool ok}) {
+    final color = ok ? AppTheme.verified : AppTheme.warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

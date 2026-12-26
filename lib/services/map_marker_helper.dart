@@ -3,104 +3,266 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../theme/app_theme.dart';
 
-/// 使用 Flutter Canvas 动态绘制高颜值气泡胶囊 Marker（价格 + LIVE 红点 / 蓝色脉冲 "You"）
+/// 验看任务品类视觉元数据（Apartment / Used Car / On-Site）
+class TaskCategoryMeta {
+  final String key;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Color lightBg;
+  final Color lightBgEnd;
+
+  const TaskCategoryMeta({
+    required this.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.lightBg,
+    required this.lightBgEnd,
+  });
+
+  static const housing = TaskCategoryMeta(
+    key: 'housing',
+    label: 'Apartment',
+    icon: Icons.apartment_rounded,
+    color: AppTheme.inkPrimary,
+    lightBg: Color(0xFFF3F2EE),
+    lightBgEnd: Color(0xFFE7E5DF),
+  );
+
+  static const vehicle = TaskCategoryMeta(
+    key: 'vehicle',
+    label: 'Used Car',
+    icon: Icons.directions_car_rounded,
+    color: AppTheme.inkPrimary,
+    lightBg: Color(0xFFF3F2EE),
+    lightBgEnd: Color(0xFFE7E5DF),
+  );
+
+  static const onsite = TaskCategoryMeta(
+    key: 'onsite',
+    label: 'On-Site',
+    icon: Icons.where_to_vote_rounded,
+    color: AppTheme.inkPrimary,
+    lightBg: Color(0xFFF3F2EE),
+    lightBgEnd: Color(0xFFE7E5DF),
+  );
+
+  static TaskCategoryMeta resolve(
+    String title,
+    String? description, {
+    String? category,
+  }) {
+    switch (category) {
+      case 'housing':
+        return housing;
+      case 'vehicle':
+        return vehicle;
+      case 'onsite':
+        return onsite;
+    }
+    final desc = (description ?? '').toLowerCase();
+    final combined = '${title.toLowerCase()} $desc';
+    if (desc.contains('[apartment') ||
+        combined.contains('apt') ||
+        combined.contains('apartment') ||
+        combined.contains('house') ||
+        combined.contains('room') ||
+        combined.contains('rent') ||
+        combined.contains('房')) {
+      return housing;
+    }
+    if (desc.contains('[used car') ||
+        combined.contains('car') ||
+        combined.contains('vehicle') ||
+        combined.contains('civic') ||
+        combined.contains('toyota') ||
+        combined.contains('tesla') ||
+        combined.contains('bmw') ||
+        combined.contains('vin') ||
+        combined.contains('车')) {
+      return vehicle;
+    }
+    return onsite;
+  }
+}
+
+/// 使用 Flutter Canvas 动态绘制高颜值气泡胶囊 Marker（品类图标 + 标题 + 日期 + 价格 / 蓝色脉冲 "You"）
 class MapMarkerHelper {
   static final Map<String, BitmapDescriptor> _cache = {};
 
-  /// 绘制「价格 + LIVE 点」白底圆角胶囊 Marker
-  static Future<BitmapDescriptor> createPricePillMarker({
+  /// 绘制带「品类图标 + 标题 + 日期 + 价格」的丰富地图任务气泡
+  static Future<BitmapDescriptor> createTaskBubbleMarker({
+    required String title,
+    required String dateText,
     required double price,
-    required bool isSupply,
+    required TaskCategoryMeta category,
   }) async {
     final priceText = price == price.roundToDouble()
         ? '\$${price.toInt()}'
         : '\$${price.toStringAsFixed(1)}';
-    final cacheKey = '${isSupply ? 'S' : 'T'}_$priceText';
+    final safeTitle = title.trim().isEmpty ? 'Inspection' : title.trim();
+    final cacheKey = 'TASK_${category.key}_${safeTitle}_${dateText}_$priceText';
     if (_cache.containsKey(cacheKey)) {
       return _cache[cacheKey]!;
     }
 
     const double scale = 2.6;
-    const double height = 38.0;
-    const double pointerH = 7.0;
-    const double padH = 12.0;
+    const double bubbleH = 42.0;
+    const double pointerH = 6.5;
+    const double outerPadX = 4.0;
+    const double outerPadTop = 2.0;
+    const double innerPadLeft = 7.0;
+    const double innerPadRight = 7.0;
+    const double iconCircleSize = 24.0;
+    const double maxTextWidth = 84.0;
 
-    final textPainter = TextPainter(
+    // 1. 价格文字
+    final pricePainter = TextPainter(
       text: TextSpan(
         text: priceText,
         style: const TextStyle(
-          color: AppTheme.inkPrimary,
-          fontSize: 14,
+          color: Colors.white,
+          fontSize: 11.5,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.2,
         ),
       ),
       textDirection: TextDirection.ltr,
+      maxLines: 1,
     )..layout();
+    final double pricePillW = pricePainter.width + 12.0;
+    const double pricePillH = 22.0;
 
-    final double dotSize = 8.0;
-    final double gap = 6.0;
-    final double pillWidth = padH + dotSize + gap + textPainter.width + padH;
-    final double totalW = pillWidth + 8;
-    final double totalH = height + pointerH + 6;
+    // 2. 标题文字（最多 1 行截断）
+    final titlePainter = TextPainter(
+      text: TextSpan(
+        text: safeTitle,
+        style: const TextStyle(
+          color: AppTheme.inkPrimary,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: maxTextWidth);
+
+    // 3. 日期文字
+    final datePainter = TextPainter(
+      text: TextSpan(
+        text: dateText,
+        style: const TextStyle(
+          color: AppTheme.inkSecondary,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: maxTextWidth);
+
+    final double textColW =
+        (titlePainter.width > datePainter.width ? titlePainter.width : datePainter.width)
+            .clamp(54.0, maxTextWidth);
+
+    final double bubbleW =
+        innerPadLeft + iconCircleSize + 6.0 + textColW + 7.0 + pricePillW + innerPadRight;
+    final double totalW = bubbleW + outerPadX * 2;
+    final double totalH = outerPadTop + bubbleH + pointerH + 5.0;
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.scale(scale);
 
-    final pillRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(4, 2, pillWidth, height - 4),
-      const Radius.circular(18),
+    final bubbleRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(outerPadX, outerPadTop, bubbleW, bubbleH),
+      const Radius.circular(15),
     );
 
     // 柔和阴影
     canvas.drawRRect(
-      pillRect.shift(const Offset(0, 3)),
+      bubbleRect.shift(const Offset(0, 3)),
       Paint()
-        ..color = const Color(0x28000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+        ..color = const Color(0x30000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5),
     );
 
-    // 白底胶囊
-    canvas.drawRRect(pillRect, Paint()..color = Colors.white);
+    // 白底卡片
+    canvas.drawRRect(bubbleRect, Paint()..color = Colors.white);
 
-    // 柔和边框
+    // 柔和中性边框
     canvas.drawRRect(
-      pillRect,
+      bubbleRect,
       Paint()
-        ..color = isSupply
-            ? AppTheme.streamCoral.withValues(alpha: 0.35)
-            : AppTheme.watchBlue.withValues(alpha: 0.35)
+        ..color = AppTheme.cardBorder
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
+        ..strokeWidth = 1.4,
     );
 
     // 底部小三角尖角
     final cx = totalW / 2;
-    final bottomY = height - 3;
+    final bottomY = outerPadTop + bubbleH - 1.0;
     final triPath = Path()
-      ..moveTo(cx - 6, bottomY)
+      ..moveTo(cx - 6.5, bottomY)
       ..lineTo(cx, bottomY + pointerH)
-      ..lineTo(cx + 6, bottomY)
+      ..lineTo(cx + 6.5, bottomY)
       ..close();
     canvas.drawPath(triPath, Paint()..color = Colors.white);
 
-    // 左侧呼吸红/橙/蓝 LIVE 指示点
-    final dotColor = isSupply ? AppTheme.streamCoral : AppTheme.watchBlue;
-    final dotCenter = Offset(4 + padH + dotSize / 2, 2 + (height - 4) / 2);
-    canvas.drawCircle(
-      dotCenter,
-      dotSize / 2 + 2.5,
-      Paint()..color = dotColor.withValues(alpha: 0.22),
+    // 左侧中性品类圆形图标（靠图标形状区分品类，避免地图变红绿灯）
+    final iconCenter = Offset(
+      outerPadX + innerPadLeft + iconCircleSize / 2,
+      outerPadTop + bubbleH / 2,
     );
-    canvas.drawCircle(dotCenter, dotSize / 2, Paint()..color = dotColor);
-
-    // 价格文字
-    textPainter.paint(
+    canvas.drawCircle(
+      iconCenter,
+      iconCircleSize / 2,
+      Paint()..color = AppTheme.canvasBg,
+    );
+    final iconPainter = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(category.icon.codePoint),
+        style: TextStyle(
+          fontSize: 14,
+          fontFamily: category.icon.fontFamily,
+          package: category.icon.fontPackage,
+          color: AppTheme.inkPrimary,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    iconPainter.paint(
       canvas,
       Offset(
-        4 + padH + dotSize + gap,
-        2 + ((height - 4) - textPainter.height) / 2,
+        iconCenter.dx - iconPainter.width / 2,
+        iconCenter.dy - iconPainter.height / 2,
+      ),
+    );
+
+    // 中间：标题 + 日期
+    final textX = outerPadX + innerPadLeft + iconCircleSize + 6.0;
+    final blockH = titlePainter.height + 2.0 + datePainter.height;
+    final titleY = outerPadTop + (bubbleH - blockH) / 2;
+    titlePainter.paint(canvas, Offset(textX, titleY));
+    datePainter.paint(canvas, Offset(textX, titleY + titlePainter.height + 2.0));
+
+    // 右侧：统一品牌钴蓝价格胶囊
+    final pillX = outerPadX + bubbleW - innerPadRight - pricePillW;
+    final pillY = outerPadTop + (bubbleH - pricePillH) / 2;
+    final priceRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(pillX, pillY, pricePillW, pricePillH),
+      const Radius.circular(12),
+    );
+    canvas.drawRRect(priceRect, Paint()..color = AppTheme.primary);
+    pricePainter.paint(
+      canvas,
+      Offset(
+        pillX + (pricePillW - pricePainter.width) / 2,
+        pillY + (pricePillH - pricePainter.height) / 2,
       ),
     );
 
@@ -136,18 +298,14 @@ class MapMarkerHelper {
 
     const center = Offset(totalW / 2, 22);
 
-    // 外圈浅蓝光晕
     canvas.drawCircle(
       center,
       20,
       Paint()..color = AppTheme.watchBlue.withValues(alpha: 0.18),
     );
-    // 白底边框圆
     canvas.drawCircle(center, 11, Paint()..color = Colors.white);
-    // 蓝色实心圆点
     canvas.drawCircle(center, 7.5, Paint()..color = AppTheme.watchBlue);
 
-    // 下方 "我" 蓝色小胶囊
     final labelPainter = TextPainter(
       text: const TextSpan(
         text: 'You',

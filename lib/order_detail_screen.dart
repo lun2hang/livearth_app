@@ -218,9 +218,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isTaskOrder = _order.taskId != null;
-    final typeLabel = isTaskOrder ? context.tr("需求订单", "Request Order") : context.tr("供给订单", "Stream Order");
-    final relatedId = isTaskOrder ? _order.taskId : _order.supplyId;
+    const typeLabel = 'Inspection Order';
+    final relatedId = _order.taskId ?? _order.id;
     final statusColor = _getStatusColor(_order.status);
 
     return Scaffold(
@@ -686,6 +685,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       currentUserId: _currentUserId!,
                       otherUserName: user.nickname ?? user.username,
                       otherUserId: user.id,
+                      order: _order,
                     ),
                   ),
                 );

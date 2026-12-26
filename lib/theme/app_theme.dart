@@ -7,25 +7,30 @@ class AppTheme {
   static const Color cardBg = Colors.white;
   static const Color cardBorder = Color(0xFFEEECE6);
 
-  // 角色主题色（高饱和多巴胺）
-  static const Color watchBlue = Color(0xFF2563EB);
-  static const Color watchBlueLight = Color(0xFF3B82F6);
-  static const Color streamCoral = Color(0xFFFF5A36);
-  static const Color streamCoralLight = Color(0xFFFF7A59);
+  // 4 色语义系统（一色一义，零歧义）
+  static const Color primary = Color(0xFF2563EB); // 1. 品牌主色：核心行动、选中态、价格、己方气泡
+  static const Color primaryLight = Color(0xFF3B82F6);
+  static const Color verified = Color(0xFF10B981); // 2. 信任/成功色：GPS 核验、已认证、实收、Join Live
+  static const Color warning = Color(0xFFD97706); // 3. 托管/提醒色：24h Escrow、待设置、临近提示
+  static const Color danger = Color(0xFFEF4444); // 4. 警示/错误色：报错、挂断、申诉、未读红点
 
-  // 状态与语义色
-  static const Color liveRed = Color(0xFFFF3B5C);
-  static const Color successGreen = Color(0xFF10B981);
+  // 3 级中性墨色
   static const Color inkPrimary = Color(0xFF18181B);
   static const Color inkSecondary = Color(0xFF71717A);
   static const Color inkMuted = Color(0xFFA1A1AA);
 
-  static Color rolePrimary(bool isConsumer) => isConsumer ? watchBlue : streamCoral;
+  // 兼容别名（映射到上方 4 色语义 Token）
+  static const Color watchBlue = primary;
+  static const Color watchBlueLight = primaryLight;
+  static const Color streamCoral = warning;
+  static const Color streamCoralLight = warning;
+  static const Color liveRed = danger;
+  static const Color successGreen = verified;
 
-  static LinearGradient roleGradient(bool isConsumer) => LinearGradient(
-        colors: isConsumer
-            ? const [watchBlue, watchBlueLight]
-            : const [streamCoral, streamCoralLight],
+  static Color rolePrimary(bool isConsumer) => primary;
+
+  static LinearGradient roleGradient(bool isConsumer) => const LinearGradient(
+        colors: [primary, primaryLight],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       );

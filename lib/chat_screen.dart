@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:agora_rtm/agora_rtm.dart';
 import 'api/dio_client.dart';
+import 'call_screen.dart';
 import 'l10n/app_lang.dart';
+import 'models/order.dart';
+import 'order_detail_screen.dart';
+import 'services/map_marker_helper.dart';
+import 'theme/app_theme.dart';
 
 /// 全局 RTM 管理器 (单例)
 class RtmManager {
@@ -355,6 +360,7 @@ class ChatScreen extends StatefulWidget {
   final String currentUserId;
   final String otherUserName;
   final String otherUserId;
+  final OrderWithDetails? order;
 
   const ChatScreen({
     super.key,
@@ -362,6 +368,7 @@ class ChatScreen extends StatefulWidget {
     required this.currentUserId,
     required this.otherUserName,
     required this.otherUserId,
+    this.order,
   });
 
   @override
@@ -524,112 +531,351 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  Future<void> _sendMessage() async {
-    final text = _controller.text.trim();
+  Future<void> _sendMessage([String? presetText]) async {
+    final text = (presetText ?? _controller.text).trim();
     if (text.isEmpty) return;
 
     if (_peerUid == null || _peerUid!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr("聊天服务未连接", "Chat service disconnected"))),
+        const SnackBar(content: Text('Chat service disconnected')),
       );
       return;
     }
 
     try {
       final int ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      // 构造 JSON 消息
       final Map<String, dynamic> jsonMsg = {
         "order_id": widget.orderId,
         "content": text,
         "type": "text",
         "timestamp": ts,
       };
-      
+
       await RtmManager().sendMessageToPeer(_peerUid!, jsonEncode(jsonMsg));
       _addMessage(text, true, ts);
-      _controller.clear();
+      if (presetText == null) {
+        _controller.clear();
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr("发送失败: $e", "Failed to send: $e"))),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to send: $e')),
+        );
+      }
     }
+  }
+
+  String _formatBannerTime(String iso) {
+    try {
+      final dt = DateTime.parse(iso).toLocal();
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      String two(int n) => n.toString().padLeft(2, '0');
+      return '${months[dt.month - 1]} ${dt.day} · ${two(dt.hour)}:${two(dt.minute)}';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Widget _buildOrderContextBanner(OrderWithDetails order) {
+    final isInspector = order.provider.id == widget.currentUserId;
+    final title = (order.itemTitle != null && order.itemTitle!.trim().isNotEmpty)
+        ? order.itemTitle!.trim()
+        : 'Inspection Order #${order.id}';
+    final category = TaskCategoryMeta.resolve(
+      title,
+      order.itemDescription,
+      category: order.itemCategory,
+    );
+    final timeStr = _formatBannerTime(order.startTime ?? order.createdAt);
+    final canJoinLive = ['matched', 'live_start', 'live_end'].contains(order.status);
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => OrderDetailScreen(order: order)),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.cardBorder),
+          boxShadow: AppTheme.softCardShadow,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppTheme.canvasBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.cardBorder),
+              ),
+              child: Icon(category.icon, color: AppTheme.inkPrimary, size: 19),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.inkPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '\$${order.amount.toStringAsFixed(0)}${timeStr.isNotEmpty ? ' · $timeStr' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (canJoinLive) ...[
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CallScreen(
+                        orderId: order.id,
+                        isProvider: isInspector,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.videocam_rounded, size: 15),
+                label: const Text(
+                  'Join Live',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.successGreen,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                ),
+              ),
+            ] else
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.inkMuted),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isInspector = widget.order != null && widget.order!.provider.id == widget.currentUserId;
+    final quickReplies = isInspector
+        ? const [
+            'On my way',
+            'Arrived at location',
+            'Ready to go live',
+            'Need gate / unit code',
+          ]
+        : const [
+            'Ready when you are',
+            'Check water & noise',
+            'Show VIN & cold start',
+            'Agent / dealer is waiting',
+          ];
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr("与 ${widget.otherUserName} 聊天", "Chat with ${widget.otherUserName}")),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 1,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.otherUserName,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.inkPrimary,
+              ),
+            ),
+            Text(
+              isInspector ? 'Client · Order #${widget.orderId}' : 'Inspector · Order #${widget.orderId}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.inkSecondary,
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: AppTheme.canvasBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
-      backgroundColor: Colors.grey[100],
+      backgroundColor: AppTheme.canvasBg,
       body: Column(
         children: [
+          if (widget.order != null) _buildOrderContextBanner(widget.order!),
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final msg = _messages[index];
-                final dt = DateTime.fromMillisecondsSinceEpoch(msg.timestamp * 1000);
-                final timeStr = "${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}";
+            child: _messages.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Text(
+                        'Coordinate entry codes, arrival time, or inspection checklist before going live.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: AppTheme.inkMuted),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = _messages[index];
+                      final dt = DateTime.fromMillisecondsSinceEpoch(msg.timestamp * 1000);
+                      final timeStr =
+                          '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
-                return Align(
-                  alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Column(
-                    crossAxisAlignment: msg.isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: msg.isMe ? Colors.blue : Colors.white,
-                          borderRadius: BorderRadius.circular(8),
+                      return Align(
+                        alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Column(
+                          crossAxisAlignment:
+                              msg.isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: msg.isMe ? AppTheme.watchBlue : Colors.white,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(18),
+                                  topRight: const Radius.circular(18),
+                                  bottomLeft: Radius.circular(msg.isMe ? 18 : 5),
+                                  bottomRight: Radius.circular(msg.isMe ? 5 : 18),
+                                ),
+                                border: msg.isMe
+                                    ? null
+                                    : Border.all(color: AppTheme.cardBorder),
+                              ),
+                              constraints: BoxConstraints(
+                                maxWidth: MediaQuery.of(context).size.width * 0.74,
+                              ),
+                              child: Text(
+                                msg.text,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  height: 1.35,
+                                  color: msg.isMe ? Colors.white : AppTheme.inkPrimary,
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4, left: 4, right: 4),
+                              child: Text(
+                                timeStr,
+                                style: const TextStyle(fontSize: 10.5, color: AppTheme.inkMuted),
+                              ),
+                            ),
+                          ],
                         ),
-                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
-                        child: Text(
-                          msg.text,
-                          style: TextStyle(color: msg.isMe ? Colors.white : Colors.black87),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          timeStr,
-                          style: TextStyle(fontSize: 10, color: Colors.grey[600]),
-                        ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                );
-              },
+          ),
+
+          // Quick Reply Chips
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.only(top: 8),
+            child: SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: quickReplies.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, idx) {
+                  final reply = quickReplies[idx];
+                  return GestureDetector(
+                    onTap: () => _sendMessage(reply),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.canvasBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.cardBorder),
+                      ),
+                      child: Text(
+                        reply,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.inkPrimary,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
+
+          // Pill Input Bar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             color: Colors.white,
             child: SafeArea(
-              top: false, // 底部栏不需要顶部安全区域，避免高度异常
+              top: false,
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _controller,
+                      style: const TextStyle(fontSize: 14.5, color: AppTheme.inkPrimary),
                       decoration: InputDecoration(
-                        hintText: context.tr("输入消息...", "Type a message..."),
-                        border: const OutlineInputBorder(),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        hintText: 'Message ${widget.otherUserName}...',
+                        hintStyle: const TextStyle(color: AppTheme.inkMuted, fontSize: 14),
+                        filled: true,
+                        fillColor: AppTheme.canvasBg,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                       onSubmitted: (_) => _sendMessage(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.send, color: Colors.blue),
-                    onPressed: _sendMessage,
+                  GestureDetector(
+                    onTap: _sendMessage,
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.watchBlue,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 22),
+                    ),
                   ),
                 ],
               ),

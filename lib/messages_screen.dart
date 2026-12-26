@@ -4,6 +4,7 @@ import 'models/order.dart';
 import 'main.dart';
 import 'chat_screen.dart';
 import 'order_detail_screen.dart';
+import 'services/map_marker_helper.dart';
 import 'theme/app_theme.dart';
 import 'l10n/app_lang.dart';
 
@@ -222,19 +223,25 @@ class MessagesScreenState extends State<MessagesScreen> {
     final isConsumer = _currentUserId == order.consumer.id;
     final other = isConsumer ? order.provider : order.consumer;
     final otherName = other.nickname?.isNotEmpty == true ? other.nickname! : other.username;
-    final otherRoleLabel = isConsumer ? context.tr('供给者', 'Host') : context.tr('消费者', 'Viewer');
+    final otherRoleLabel = isConsumer ? 'Inspector' : 'Client';
+
+    final taskTitle = (order.itemTitle != null && order.itemTitle!.trim().isNotEmpty)
+        ? order.itemTitle!.trim()
+        : 'Inspection Order #${order.id}';
+    final category = TaskCategoryMeta.resolve(
+      taskTitle,
+      order.itemDescription,
+      category: order.itemCategory,
+    );
 
     // 从 RtmManager 缓存读取该订单最后一条聊天消息
     final cachedMsgs = RtmManager().getMessages(other.id, order.id.toString());
-    String previewText = context.tr(
-      '订单 #${order.id} · 点击开始沟通直播细节',
-      'Order #${order.id} · Tap to chat about details',
-    );
+    String previewText = 'Tap to coordinate access, timing & checklist';
     String timeText = _formatShortTime(order.createdAt);
 
     if (cachedMsgs.isNotEmpty) {
       final last = cachedMsgs.last;
-      final prefix = last['_isMe'] == true ? context.tr('我: ', 'Me: ') : '';
+      final prefix = last['_isMe'] == true ? 'Me: ' : '';
       previewText = '$prefix${last['content'] ?? ''}';
       final ts = (last['timestamp'] as num?)?.toInt();
       if (ts != null && ts > 0) {
@@ -258,6 +265,7 @@ class MessagesScreenState extends State<MessagesScreen> {
                 currentUserId: _currentUserId!,
                 otherUserName: otherName,
                 otherUserId: other.id,
+                order: order,
               ),
             ),
           ).then((_) {
@@ -307,49 +315,69 @@ class MessagesScreenState extends State<MessagesScreen> {
                 ],
               ),
               const SizedBox(width: 12),
-              // 中间昵称、标签、最后消息
+              // 中间昵称、右侧灰色身份标签与时间、任务标题上下文、最后消息
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Flexible(
+                        Expanded(
                           child: Text(
                             otherName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               color: AppTheme.inkPrimary,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: (isConsumer ? AppTheme.streamCoral : AppTheme.watchBlue).withValues(alpha: 0.1),
+                            color: AppTheme.canvasBg,
                             borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppTheme.cardBorder),
                           ),
                           child: Text(
                             otherRoleLabel,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: isConsumer ? AppTheme.streamCoral : AppTheme.watchBlue,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.inkSecondary,
                             ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 6),
                         Text(
                           timeText,
                           style: const TextStyle(fontSize: 11, color: AppTheme.inkMuted),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(category.icon, size: 12.5, color: AppTheme.inkSecondary),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            taskTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.inkSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
                     Row(
                       children: [
                         Expanded(

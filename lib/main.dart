@@ -11,16 +11,13 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'api/dio_client.dart';
 import 'models/task.dart';
-import 'models/supply.dart';
 import 'models/order.dart';
 import 'models/user_profile.dart';
 import 'models/stripe_model.dart';
 import 'profile_screen.dart'; // 导入新的用户中心页面
 import 'search_screen.dart'; // 导入搜索页面
 import 'publish_task_screen.dart'; // 导入需求发布页
-import 'publish_supply_screen.dart'; // 导入供给发布页
 import 'task_detail_screen.dart'; // 导入需求详情页
-import 'supply_detail_screen.dart'; // 导入供给详情页
 import 'order_list_screen.dart'; // 导入订单列表页
 import 'messages_screen.dart'; // 导入消息（聊天）列表页
 import 'call_screen.dart'; // 导入通话页面
@@ -81,24 +78,12 @@ class MockAPI {
     queryParams.addAll(locParams);
 
     try {
-      // 统一调用 /feed 接口，通过 query 参数区分角色
       final response = await dio.get(
         '/feed',
         queryParameters: queryParams,
       );
       final List<dynamic> data = response.data;
-
-      if (isConsumer) {
-        // 消费者模式下：看到的是“供给列表” (Supply)
-        return data
-            .map<dynamic>((json) => Supply.fromJson(json))
-            .toList();
-      } else {
-        // 供给者模式下：看到的是“需求列表” (Task)
-        return data
-            .map<dynamic>((json) => Task.fromJson(json))
-            .toList();
-      }
+      return data.map<dynamic>((json) => Task.fromJson(json)).toList();
     } catch (e) {
       print("API 请求失败: $e");
       return <dynamic>[AppLang.tr("加载失败，请检查网络连接", "Failed to load. Check your network.")];
@@ -139,36 +124,13 @@ class MockAPI {
     }
   }
 
-  // 发布供给 (返回成功状态和错误原因)
-  static Future<(bool, String?)> publishSupply(Supply supply, {File? coverFile}) async {
-    final dio = DioClient().dio;
-    try {
-      final formData = FormData.fromMap({
-        'item_data': jsonEncode(supply.toJson()),
-        if (coverFile != null)
-          'cover_file': await MultipartFile.fromFile(coverFile.path, filename: 'cover.jpg'),
-      });
-
-      final response = await dio.post(
-        '/create',
-        data: formData,
-        queryParameters: {'is_consumer': false},
-      );
-      print("API响应 (Supply): ${response.data}");
-      return (true, null);
-    } catch (e) {
-      print("API调用: 发布供给失败 -> $e");
-      return (false, _extractErrorMessage(e, AppLang.tr('发布供给失败，请稍后重试', 'Failed to publish stream. Please try again.')));
-    }
-  }
-
-  // 搜索功能
+  // 搜索功能 (仅搜索 Task)
   static Future<List<dynamic>> search(String query, bool isConsumer) async {
     final dio = DioClient().dio;
-    
+
     final Map<String, dynamic> queryParams = {
       'q': query,
-      'is_consumer': isConsumer,
+      'is_consumer': false,
     };
     final locParams = await _getUserLocationParams();
     queryParams.addAll(locParams);
@@ -178,14 +140,8 @@ class MockAPI {
         '/search',
         queryParameters: queryParams,
       );
-      // 后端返回结构: {"query": "...", "target": "...", "results": [...]}
       final List<dynamic> data = response.data['results'];
-
-      if (isConsumer) {
-        return data.map<dynamic>((json) => Supply.fromJson(json)).toList();
-      } else {
-        return data.map<dynamic>((json) => Task.fromJson(json)).toList();
-      }
+      return data.map<dynamic>((json) => Task.fromJson(json)).toList();
     } catch (e) {
       print("API调用: 搜索失败 -> $e");
       return <dynamic>[];
@@ -201,19 +157,6 @@ class MockAPI {
       return Task.fromJson(response.data);
     } catch (e) {
       print("API调用: 获取需求详情失败 -> $e");
-      return null;
-    }
-  }
-
-  // 获取单个供给详情
-  static Future<Supply?> fetchSupplyDetail(int supplyId) async {
-    final dio = DioClient().dio;
-    final locParams = await _getUserLocationParams();
-    try {
-      final response = await dio.get('/supply/$supplyId', queryParameters: locParams);
-      return Supply.fromJson(response.data);
-    } catch (e) {
-      print("API调用: 获取供给详情失败 -> $e");
       return null;
     }
   }
@@ -307,20 +250,6 @@ class MockAPI {
     }
   }
 
-  // 获取当前用户的发布供给历史 (Supply)
-  static Future<List<Supply>> fetchUserSupplies() async {
-    final dio = DioClient().dio;
-    try {
-      // 假设后端有对应的 /history/supply 接口，如果只有 task 接口，请根据实际情况调整
-      final response = await dio.get('/history/supply');
-      final List<dynamic> data = response.data;
-      return data.map((json) => Supply.fromJson(json)).toList();
-    } catch (e) {
-      print("API调用: 获取供给历史失败 -> $e");
-      return [];
-    }
-  }
-
   // 接单 (供给者接受需求 - 方案 2A 静默预授权)
   static Future<(bool, String?)> acceptTask(int taskId) async {
     final dio = DioClient().dio;
@@ -331,44 +260,6 @@ class MockAPI {
     } catch (e) {
       print("API调用: 接单失败 -> $e");
       return (false, _extractErrorMessage(e, AppLang.tr('接单失败，请重试', 'Failed to accept request. Please try again.')));
-    }
-  }
-
-  // 预订供给 (返回是否需要拉起 PaymentSheet 预授权)
-  static Future<BookSupplyResponse> bookSupply(int supplyId) async {
-    final dio = DioClient().dio;
-    try {
-      final response = await dio.post('/orders/supply/$supplyId/book');
-      print("API响应 (Book Supply): ${response.data}");
-      return BookSupplyResponse.fromJson(response.data as Map<String, dynamic>);
-    } catch (e) {
-      print("API调用: 预订失败 -> $e");
-      return BookSupplyResponse(
-        success: false,
-        errorMessage: _extractErrorMessage(e, AppLang.tr('预订失败，请重试', 'Booking failed. Please try again.')),
-      );
-    }
-  }
-
-  // Supply 预订 PaymentSheet 授权成功后确认订单
-  static Future<bool> confirmBookingAuth(int orderId) async {
-    final dio = DioClient().dio;
-    try {
-      await dio.post('/orders/$orderId/confirm-auth');
-      return true;
-    } catch (e) {
-      print("API调用: 确认预授权失败 -> $e");
-      return false;
-    }
-  }
-
-  // Supply 预订 PaymentSheet 取消后立即释放锁单
-  static Future<void> abortBooking(int orderId) async {
-    final dio = DioClient().dio;
-    try {
-      await dio.post('/orders/$orderId/abort-booking');
-    } catch (e) {
-      print("API调用: 释放锁单失败 -> $e");
     }
   }
 
@@ -482,10 +373,8 @@ class _MainScreenState extends State<MainScreen> {
   final GlobalKey<MessagesScreenState> _messagesKey = GlobalKey<MessagesScreenState>();
   final GlobalKey<ProfileScreenState> _profileKey = GlobalKey<ProfileScreenState>();
 
-  // --- 核心角色状态 ---
-  // true = 我要看 (消费者：发布需求，浏览供给流)
-  // false = 我要播 (供给者：发布供给，浏览需求流)
-  bool _isConsumerMode = true;
+  // --- 首页品类筛选 ('all' | 'housing' | 'vehicle' | 'onsite') ---
+  String _selectedCategory = 'all';
 
   // 信息流数据
   List<dynamic> _feedItems = [];
@@ -495,6 +384,7 @@ class _MainScreenState extends State<MainScreen> {
 
   // 首页地图状态
   GoogleMapController? _mapController;
+  DateTime? _lastMarkerNavAt;
   LatLng? _userLatLng;
   bool _hasLocationPermission = false;
   bool _isMapExpanded = true;
@@ -620,15 +510,29 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  // 切换顶部角色胶囊 (我要看 / 我要播)
-  void _setRole(bool isConsumer) {
-    if (_isLoading || _isConsumerMode == isConsumer) return;
+  // 切换品类快筛 (All / Apartment / Used Car / On-Site)
+  void _setCategory(String category) {
+    if (_selectedCategory == category) return;
     HapticFeedback.selectionClick();
-    setState(() {
-      _isConsumerMode = isConsumer;
-    });
-    print("UI交互: 切换角色 -> ${_isConsumerMode ? '消费者(我要看)' : '供给者(我要播)'}");
-    _loadFeedData();
+    setState(() => _selectedCategory = category);
+    _rebuildMapMarkers().then((_) => _fitMapToMarkers());
+  }
+
+  List<Task> get _filteredTasks {
+    final allTasks = _feedItems.whereType<Task>().toList();
+    if (_selectedCategory == 'all') return allTasks;
+    return allTasks
+        .where((t) => TaskCategoryMeta.resolve(t.title, t.description, category: t.category).key == _selectedCategory)
+        .toList();
+  }
+
+  String _formatTaskDate(String isoStr) {
+    final parsed = DateTime.tryParse(isoStr);
+    if (parsed == null) return 'Flexible';
+    final local = parsed.toLocal();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${months[local.month - 1]} ${local.day} · ${two(local.hour)}:${two(local.minute)}';
   }
 
   // 切换底部导航 Tab
@@ -661,7 +565,7 @@ class _MainScreenState extends State<MainScreen> {
     setState(() => _isLoading = true);
 
     final results = await Future.wait([
-      MockAPI.fetchFeedItems(isConsumer: _isConsumerMode),
+      MockAPI.fetchFeedItems(isConsumer: false),
       _checkPendingOrders(),
     ]);
 
@@ -709,52 +613,32 @@ class _MainScreenState extends State<MainScreen> {
           position: _userLatLng!,
           icon: selfIcon,
           anchor: const Offset(0.5, 0.4),
-          infoWindow: InfoWindow(title: AppLang.tr('我的位置', 'My Location')),
-          zIndexInt: 3,
+          infoWindow: const InfoWindow(title: 'My Location'),
+          zIndexInt: 1,
         ),
       );
     }
 
-    for (final item in _feedItems) {
-      if (item is Supply) {
-        final distText = _formatDistance(item.distanceKm, item.addressText);
-        final icon = await MapMarkerHelper.createPricePillMarker(
-          price: item.price,
-          isSupply: true,
-        );
-        markers.add(
-          Marker(
-            markerId: MarkerId('supply_${item.id}'),
-            position: LatLng(item.lat, item.lng),
-            icon: icon,
-            anchor: const Offset(0.5, 1.0),
-            infoWindow: InfoWindow(
-              title: item.title,
-              snippet: '\$${item.price.toStringAsFixed(2)} · $distText',
-              onTap: () => _openSupplyDetail(item),
-            ),
-          ),
-        );
-      } else if (item is Task) {
-        final distText = _formatDistance(item.distanceKm, item.addressText);
-        final icon = await MapMarkerHelper.createPricePillMarker(
-          price: item.budget,
-          isSupply: false,
-        );
-        markers.add(
-          Marker(
-            markerId: MarkerId('task_${item.id}'),
-            position: LatLng(item.lat, item.lng),
-            icon: icon,
-            anchor: const Offset(0.5, 1.0),
-            infoWindow: InfoWindow(
-              title: item.title,
-              snippet: '\$${item.budget.toStringAsFixed(2)} · $distText',
-              onTap: () => _openTaskDetail(item),
-            ),
-          ),
-        );
-      }
+    for (final item in _filteredTasks) {
+      final category = TaskCategoryMeta.resolve(item.title, item.description, category: item.category);
+      final dateText = _formatTaskDate(item.validFrom);
+      final icon = await MapMarkerHelper.createTaskBubbleMarker(
+        title: item.title,
+        dateText: dateText,
+        price: item.budget,
+        category: category,
+      );
+      markers.add(
+        Marker(
+          markerId: MarkerId('task_${item.id}'),
+          position: LatLng(item.lat, item.lng),
+          icon: icon,
+          anchor: const Offset(0.5, 1.0),
+          zIndexInt: 10,
+          consumeTapEvents: true,
+          onTap: () => _openTaskDetail(item),
+        ),
+      );
     }
 
     if (mounted && version == _markerBuildVersion) {
@@ -762,20 +646,18 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  void _openSupplyDetail(Supply item) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => SupplyDetailScreen(supply: item)),
-    ).then((result) {
-      if (result == true) {
-        _handleItemChange(item.id, 'canceled');
-      } else {
-        _loadFeedData();
-      }
-    });
+  bool _canNavigateFromMarker() {
+    final now = DateTime.now();
+    if (_lastMarkerNavAt != null &&
+        now.difference(_lastMarkerNavAt!).inMilliseconds < 450) {
+      return false;
+    }
+    _lastMarkerNavAt = now;
+    return true;
   }
 
   void _openTaskDetail(Task item) {
+    if (!_canNavigateFromMarker()) return;
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => TaskDetailScreen(task: item)),
@@ -788,6 +670,41 @@ class _MainScreenState extends State<MainScreen> {
     });
   }
 
+  /// Screen-coordinate hit-test fallback so tapping anywhere on a custom
+  /// price-pill marker reliably opens its detail page on iOS Google Maps.
+  Future<void> _handleMapTapFallback(LatLng tappedLatLng) async {
+    final controller = _mapController;
+    final tasks = _filteredTasks;
+    if (controller == null || tasks.isEmpty) return;
+
+    try {
+      final dpr = MediaQuery.of(context).devicePixelRatio;
+      final tappedPt = await controller.getScreenCoordinate(tappedLatLng);
+
+      Task? bestTask;
+      double bestScore = double.infinity;
+
+      for (final item in tasks) {
+        final markerPt = await controller.getScreenCoordinate(LatLng(item.lat, item.lng));
+        final dx = (tappedPt.x - markerPt.x) / dpr;
+        final dy = (tappedPt.y - markerPt.y) / dpr;
+
+        if (dx.abs() <= 96 && dy >= -64 && dy <= 14) {
+          final centerDist = (dx * dx) + ((dy + 26) * (dy + 26));
+          if (centerDist < bestScore) {
+            bestScore = centerDist;
+            bestTask = item;
+          }
+        }
+      }
+
+      if (!mounted || bestTask == null) return;
+      _openTaskDetail(bestTask);
+    } catch (e) {
+      debugPrint('⚠️ [Map] Screen-coordinate hit-test failed: $e');
+    }
+  }
+
   /// 自动缩放地图视野以同时包含自己和列表点位
   Future<void> _fitMapToMarkers() async {
     if (_mapController == null) return;
@@ -796,12 +713,8 @@ class _MainScreenState extends State<MainScreen> {
     if (_userLatLng != null) {
       points.add(_userLatLng!);
     }
-    for (final item in _feedItems) {
-      if (item is Supply) {
-        points.add(LatLng(item.lat, item.lng));
-      } else if (item is Task) {
-        points.add(LatLng(item.lat, item.lng));
-      }
+    for (final item in _filteredTasks) {
+      points.add(LatLng(item.lat, item.lng));
     }
 
     if (points.isEmpty) return;
@@ -832,13 +745,19 @@ class _MainScreenState extends State<MainScreen> {
       return;
     }
 
+    // 为丰富任务气泡预留四周留白，避免点位贴边或被右上角按钮遮挡
+    final latSpan = (maxLat - minLat).abs();
+    final lngSpan = (maxLng - minLng).abs();
+    final latPad = math.max(latSpan * 0.45, 0.002);
+    final lngPad = math.max(lngSpan * 0.55, 0.003);
+
     final bounds = LatLngBounds(
-      southwest: LatLng(minLat, minLng),
-      northeast: LatLng(maxLat, maxLng),
+      southwest: LatLng(minLat - latPad * 0.4, minLng - lngPad * 0.5),
+      northeast: LatLng(maxLat + latPad, maxLng + lngPad),
     );
     try {
       await _mapController!.animateCamera(
-        CameraUpdate.newLatLngBounds(bounds, 52.0),
+        CameraUpdate.newLatLngBounds(bounds, 56.0),
       );
     } catch (_) {
       await _mapController!.animateCamera(
@@ -895,12 +814,12 @@ class _MainScreenState extends State<MainScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => SearchScreen(isConsumerMode: _isConsumerMode),
+        builder: (context) => const SearchScreen(),
       ),
     );
   }
 
-  // 点击中间 + 号 (发布需求或发布供给)
+  // 点击中间 + 号：直接发布验看需求
   Future<void> _onAddTap() async {
     HapticFeedback.mediumImpact();
     const storage = FlutterSecureStorage();
@@ -909,7 +828,7 @@ class _MainScreenState extends State<MainScreen> {
     if (token == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('请先登录以发布内容', 'Please sign in to publish'))),
+          const SnackBar(content: Text('Please sign in to post an inspection request')),
         );
         _onTabSelected(3); // 切换到「我的」Tab 登录
       }
@@ -917,77 +836,45 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     if (!mounted) return;
-    if (_isConsumerMode) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const PublishTaskScreen()),
-      ).then((_) {
-        _loadFeedData();
-        _ordersKey.currentState?.reload();
-      });
-    } else {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const PublishSupplyScreen()),
-      ).then((_) {
-        _loadFeedData();
-        _ordersKey.currentState?.reload();
-      });
-    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const PublishTaskScreen()),
+    ).then((_) {
+      _loadFeedData();
+      _ordersKey.currentState?.reload();
+    });
   }
 
   // 本地更新列表项状态
   void _handleItemChange(int id, String newStatus) {
-    final index = _feedItems.indexWhere(
-      (e) => (e is Supply && e.id == id) || (e is Task && e.id == id),
-    );
+    final index = _feedItems.indexWhere((e) => e is Task && e.id == id);
     if (index != -1) {
       setState(() {
-        final item = _feedItems[index];
-        if (item is Supply) {
-          _feedItems[index] = Supply(
-            id: item.id,
-            userId: item.userId,
-            title: item.title,
-            description: item.description,
-            lat: item.lat,
-            lng: item.lng,
-            addressText: item.addressText,
-            placeId: item.placeId,
-            formattedAddress: item.formattedAddress,
-            distanceKm: item.distanceKm,
-            rating: item.rating,
-            price: item.price,
-            status: newStatus,
-            createdAt: item.createdAt,
-            validFrom: item.validFrom,
-            validTo: item.validTo,
-            nickname: item.nickname,
-            avatar: item.avatar,
-            coverImageUrl: item.coverImageUrl,
-          );
-        } else if (item is Task) {
-          _feedItems[index] = Task(
-            id: item.id,
-            userId: item.userId,
-            title: item.title,
-            description: item.description,
-            lat: item.lat,
-            lng: item.lng,
-            addressText: item.addressText,
-            placeId: item.placeId,
-            formattedAddress: item.formattedAddress,
-            distanceKm: item.distanceKm,
-            budget: item.budget,
-            status: newStatus,
-            createdAt: item.createdAt,
-            validFrom: item.validFrom,
-            validTo: item.validTo,
-            nickname: item.nickname,
-            avatar: item.avatar,
-            coverImageUrl: item.coverImageUrl,
-          );
-        }
+        final item = _feedItems[index] as Task;
+        _feedItems[index] = Task(
+          id: item.id,
+          userId: item.userId,
+          title: item.title,
+          description: item.description,
+          lat: item.lat,
+          lng: item.lng,
+          addressText: item.addressText,
+          placeId: item.placeId,
+          formattedAddress: item.formattedAddress,
+          category: item.category,
+          durationMinutes: item.durationMinutes,
+          accessType: item.accessType,
+          unitNote: item.unitNote,
+          distanceKm: item.distanceKm,
+          budget: item.budget,
+          status: newStatus,
+          createdAt: item.createdAt,
+          validFrom: item.validFrom,
+          validTo: item.validTo,
+          nickname: item.nickname,
+          avatar: item.avatar,
+          coverImageUrl: item.coverImageUrl,
+        );
       });
       _rebuildMapMarkers();
     }
@@ -1047,9 +934,9 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  // Tab 0：发现页（固定顶部栏 + 固定搜索框，下方地图与双列 Bento 瀑布流联动上滑）
+  // Tab 0：发现页（任务大厅：固定顶部品牌 + 搜索框 + 品类筛选，下方地图与双列 Bento 瀑布流联动上滑）
   Widget _buildExploreTab() {
-    final primaryColor = AppTheme.rolePrimary(_isConsumerMode);
+    const primaryColor = AppTheme.watchBlue;
     return SafeArea(
       bottom: false,
       child: Column(
@@ -1063,7 +950,7 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  // 固定顶部：Livearth 品牌 + 角色双态胶囊 + 悬浮白搜索栏
+  // 固定顶部：LocalEyes 品牌 + 现场验真标识 + 悬浮白搜索栏 + 品类快筛胶囊
   Widget _buildFixedHeaderAndSearch(Color primaryColor) {
     return Container(
       color: AppTheme.canvasBg,
@@ -1080,7 +967,7 @@ class _MainScreenState extends State<MainScreen> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      gradient: AppTheme.roleGradient(_isConsumerMode),
+                      gradient: AppTheme.roleGradient(true),
                       borderRadius: BorderRadius.circular(11),
                       boxShadow: [
                         BoxShadow(
@@ -1118,58 +1005,66 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               ),
               const Spacer(),
-              // 顶部角色切换胶囊 (我要看 / 我要播)
-              _buildRoleSegmentedPill(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppTheme.successGreen.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.verified_rounded, size: 14, color: AppTheme.successGreen),
+                    SizedBox(width: 4),
+                    Text(
+                      'GPS Verified',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.successGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // 方案 A：收进顶栏右上角的圆形搜索小图标
+              Material(
+                color: Colors.white,
+                shape: const CircleBorder(),
+                elevation: 0,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _onSearchTap,
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppTheme.cardBorder),
+                      boxShadow: AppTheme.softCardShadow,
+                    ),
+                    child: Icon(Icons.search_rounded, color: primaryColor, size: 18),
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          // 悬浮圆角白底搜索栏（固定不动）
-          GestureDetector(
-            onTap: _onSearchTap,
-            child: Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppTheme.cardBorder),
-                boxShadow: AppTheme.softCardShadow,
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, color: primaryColor, size: 21),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _isConsumerMode
-                          ? context.tr('搜地址/商圈，找当地人实时验房验车...', 'Search address for live apt or car checks...')
-                          : context.tr('搜附近待核验的看房、验车或巡检需求...', 'Search nearby verification requests...'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.inkSecondary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: primaryColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      _isConsumerMode ? context.tr('验看员', 'Locals') : context.tr('验看单', 'Tasks'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: primaryColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(height: 10),
+          // 品类快筛胶囊（All / Apartment / Used Car / On-Site）
+          SizedBox(
+            height: 32,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _buildCategoryPill('all', 'All', Icons.grid_view_rounded),
+                const SizedBox(width: 7),
+                _buildCategoryPill('housing', 'Apartment', Icons.apartment_rounded),
+                const SizedBox(width: 7),
+                _buildCategoryPill('vehicle', 'Used Car', Icons.directions_car_rounded),
+                const SizedBox(width: 7),
+                _buildCategoryPill('onsite', 'On-Site', Icons.where_to_vote_rounded),
+              ],
             ),
           ),
         ],
@@ -1177,61 +1072,19 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildRoleSegmentedPill() {
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFECEAE3),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildRoleSegmentButton(
-            label: context.tr('找人验看', 'Hire Eyes'),
-            icon: Icons.verified_user_rounded,
-            selected: _isConsumerMode,
-            activeColor: AppTheme.watchBlue,
-            onTap: () => _setRole(true),
-          ),
-          _buildRoleSegmentButton(
-            label: context.tr('接单赚钱', 'Earn Local'),
-            icon: Icons.videocam_rounded,
-            selected: !_isConsumerMode,
-            activeColor: AppTheme.streamCoral,
-            onTap: () => _setRole(false),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRoleSegmentButton({
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required Color activeColor,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildCategoryPill(String key, String label, IconData icon) {
+    final selected = _selectedCategory == key;
     return GestureDetector(
-      onTap: onTap,
+      onTap: () => _setCategory(key),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? activeColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(15),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: activeColor.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
+          color: selected ? AppTheme.watchBlue : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? AppTheme.watchBlue : AppTheme.cardBorder,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1241,13 +1094,13 @@ class _MainScreenState extends State<MainScreen> {
               size: 14,
               color: selected ? Colors.white : AppTheme.inkSecondary,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : AppTheme.inkSecondary,
+                color: selected ? Colors.white : AppTheme.inkPrimary,
               ),
             ),
           ],
@@ -1258,7 +1111,7 @@ class _MainScreenState extends State<MainScreen> {
 
   // 组件：地图 + 双列 Bento 信息流联动滚动（上滑列表时地图推出屏幕，搜索框不动）
   Widget _buildFeedScrollArea(Color primaryColor) {
-    final validItems = _feedItems.where((e) => e is Supply || e is Task).toList();
+    final validItems = _filteredTasks;
     final String? errorMsg =
         (_feedItems.isNotEmpty && _feedItems.first is String) ? _feedItems.first.toString() : null;
 
@@ -1279,9 +1132,9 @@ class _MainScreenState extends State<MainScreen> {
               padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
               child: Row(
                 children: [
-                  Text(
-                    _isConsumerMode ? context.tr('附近可预约验看员', 'Verified Locals Nearby') : context.tr('附近待验看需求', 'Open Verification Requests'),
-                    style: const TextStyle(
+                  const Text(
+                    'Open Inspection Requests',
+                    style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.inkPrimary,
@@ -1345,16 +1198,10 @@ class _MainScreenState extends State<MainScreen> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.74,
+                  childAspectRatio: 0.72,
                 ),
                 delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = validItems[index];
-                    if (item is Supply) {
-                      return _buildSupplyBentoCard(item);
-                    }
-                    return _buildTaskBentoCard(item as Task);
-                  },
+                  (context, index) => _buildTaskBentoCard(validItems[index]),
                   childCount: validItems.length,
                 ),
               ),
@@ -1366,12 +1213,11 @@ class _MainScreenState extends State<MainScreen> {
 
   // 组件：高颜值圆角马卡龙地图卡片
   Widget _buildFeedMapSection(Color primaryColor, int itemCount) {
+    final tasks = _filteredTasks;
     final initialTarget = _userLatLng ??
-        (_feedItems.whereType<Supply>().isNotEmpty
-            ? LatLng(_feedItems.whereType<Supply>().first.lat, _feedItems.whereType<Supply>().first.lng)
-            : _feedItems.whereType<Task>().isNotEmpty
-                ? LatLng(_feedItems.whereType<Task>().first.lat, _feedItems.whereType<Task>().first.lng)
-                : const LatLng(35.6595, 139.7005));
+        (tasks.isNotEmpty
+            ? LatLng(tasks.first.lat, tasks.first.lng)
+            : const LatLng(35.6595, 139.7005));
 
     if (!_isMapExpanded) {
       return Padding(
@@ -1404,10 +1250,7 @@ class _MainScreenState extends State<MainScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    context.tr(
-                      '展开实景地图（当前 $itemCount 个${_isConsumerMode ? '验看员' : '验看单'}点位）',
-                      'Expand Live Map ($itemCount ${_isConsumerMode ? 'locals' : 'requests'} nearby)',
-                    ),
+                    'Expand Live Map ($itemCount requests nearby)',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1426,7 +1269,7 @@ class _MainScreenState extends State<MainScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
       child: Container(
-        height: 220,
+        height: 240,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           border: Border.all(color: Colors.white, width: 2.5),
@@ -1443,6 +1286,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
                 style: AppTheme.pastelMapStyle,
                 markers: _mapMarkers,
+                onTap: _handleMapTapFallback,
                 onMapCreated: (controller) {
                   _mapController = controller;
                   Future.delayed(const Duration(milliseconds: 300), () {
@@ -1483,49 +1327,96 @@ class _MainScreenState extends State<MainScreen> {
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary),
                       ),
                       const SizedBox(width: 8),
-                      Icon(
+                      const Icon(
                         Icons.circle,
                         size: 8,
-                        color: _isConsumerMode ? AppTheme.streamCoral : AppTheme.watchBlue,
+                        color: AppTheme.watchBlue,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${_isConsumerMode ? context.tr('可预约验看', 'Locals') : context.tr('待验看需求', 'Requests')} · $itemCount',
+                        'Requests · $itemCount',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary),
                       ),
                     ],
                   ),
                 ),
               ),
-              // 右上角圆角悬浮控制按钮
+              // 右上角：查看全部点位 & 收起地图
               Positioned(
                 top: 10,
                 right: 10,
-                child: Column(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildMapControlButton(
                       icon: Icons.fit_screen_rounded,
-                      tooltip: context.tr('查看全部点位', 'Fit all pins'),
+                      tooltip: 'Fit all pins',
                       onTap: _fitMapToMarkers,
                     ),
-                    const SizedBox(height: 7),
-                    if (_userLatLng != null) ...[
-                      _buildMapControlButton(
-                        icon: Icons.my_location_rounded,
-                        tooltip: context.tr('回到我的位置', 'My location'),
-                        color: AppTheme.watchBlue,
-                        onTap: () {
-                          _mapController?.animateCamera(
-                            CameraUpdate.newLatLngZoom(_userLatLng!, 14.0),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 7),
-                    ],
+                    const SizedBox(width: 7),
                     _buildMapControlButton(
                       icon: Icons.keyboard_arrow_up_rounded,
-                      tooltip: context.tr('收起地图', 'Collapse map'),
+                      tooltip: 'Collapse map',
                       onTap: () => setState(() => _isMapExpanded = false),
+                    ),
+                  ],
+                ),
+              ),
+              // 右下角：放大 / 缩小 + 居中定位按钮
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Material(
+                      color: Colors.white.withValues(alpha: 0.94),
+                      elevation: 2,
+                      shadowColor: const Color(0x22000000),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          InkWell(
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                            onTap: () => _mapController?.animateCamera(CameraUpdate.zoomIn()),
+                            child: const Tooltip(
+                              message: 'Zoom in',
+                              child: Padding(
+                                padding: EdgeInsets.all(7.5),
+                                child: Icon(Icons.add_rounded, size: 18, color: AppTheme.inkPrimary),
+                              ),
+                            ),
+                          ),
+                          Container(width: 20, height: 1, color: AppTheme.cardBorder),
+                          InkWell(
+                            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
+                            onTap: () => _mapController?.animateCamera(CameraUpdate.zoomOut()),
+                            child: const Tooltip(
+                              message: 'Zoom out',
+                              child: Padding(
+                                padding: EdgeInsets.all(7.5),
+                                child: Icon(Icons.remove_rounded, size: 18, color: AppTheme.inkPrimary),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildMapControlButton(
+                      icon: Icons.my_location_rounded,
+                      tooltip: 'Center on my location',
+                      color: AppTheme.watchBlue,
+                      onTap: () {
+                        if (_userLatLng != null) {
+                          _mapController?.animateCamera(
+                            CameraUpdate.newLatLngZoom(_userLatLng!, 14.5),
+                          );
+                        } else {
+                          _fitMapToMarkers();
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -1562,149 +1453,12 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  // 双列 Bento 卡片：供给 (Supply)
-  Widget _buildSupplyBentoCard(Supply item) {
-    final distText = _formatDistance(item.distanceKm, item.addressText);
-    return GestureDetector(
-      onTap: () => _openSupplyDetail(item),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.cardBorder),
-          boxShadow: AppTheme.softCardShadow,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 上半部分：大图视觉封面 + 距离毛玻璃胶囊 + LIVE 角标
-            Expanded(
-              flex: 11,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _buildCoverImage(
-                    url: item.coverImageUrl,
-                    isSupply: true,
-                  ),
-                  // 顶部轻暗角增强胶囊可读性
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    right: 8,
-                    child: Row(
-                      children: [
-                        _buildFrostedPill(
-                          icon: Icons.location_on_rounded,
-                          iconColor: AppTheme.watchBlue,
-                          text: distText,
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.successGreen,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.verified_rounded, size: 9, color: Colors.white),
-                              SizedBox(width: 3),
-                              Text(
-                                'LIVE',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // 下半部分：标题 + 发布者评分 + 珊瑚橙价格胶囊
-            Expanded(
-              flex: 8,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.inkPrimary,
-                        height: 1.25,
-                      ),
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        _buildMiniAvatar(item.avatar, item.nickname, AppTheme.streamCoral),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
-                              const SizedBox(width: 2),
-                              Flexible(
-                                child: Text(
-                                  item.rating.toStringAsFixed(1),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.inkSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppTheme.streamCoral,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            _formatPriceShort(item.price),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // 双列 Bento 卡片：需求 (Task)
+  // 双列 Bento 卡片：需求 (Task) — 突出显示品类图标、标题、日期、距离、价格
   Widget _buildTaskBentoCard(Task item) {
     final distText = _formatDistance(item.distanceKm, item.addressText);
+    final category = TaskCategoryMeta.resolve(item.title, item.description);
+    final dateText = _formatTaskDate(item.validFrom);
+
     return GestureDetector(
       onTap: () => _openTaskDetail(item),
       child: Container(
@@ -1718,14 +1472,15 @@ class _MainScreenState extends State<MainScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 上半部分：封面图/品类视觉底 + 距离胶囊 + 品类图标徽章
             Expanded(
-              flex: 11,
+              flex: 10,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   _buildCoverImage(
                     url: item.coverImageUrl,
-                    isSupply: false,
+                    category: category,
                   ),
                   Positioned(
                     top: 8,
@@ -1735,23 +1490,30 @@ class _MainScreenState extends State<MainScreen> {
                       children: [
                         _buildFrostedPill(
                           icon: Icons.location_on_rounded,
-                          iconColor: AppTheme.watchBlue,
+                          iconColor: AppTheme.inkPrimary,
                           text: distText,
                         ),
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppTheme.watchBlue,
+                            color: Colors.white.withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text(
-                            context.tr('待验看', 'VERIFY'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(category.icon, size: 11, color: AppTheme.inkPrimary),
+                              const SizedBox(width: 3),
+                              Text(
+                                category.label,
+                                style: const TextStyle(
+                                  color: AppTheme.inkPrimary,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -1760,8 +1522,9 @@ class _MainScreenState extends State<MainScreen> {
                 ],
               ),
             ),
+            // 下半部分：标题 + 预约日期 + 价格
             Expanded(
-              flex: 8,
+              flex: 10,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 child: Column(
@@ -1773,40 +1536,59 @@ class _MainScreenState extends State<MainScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         color: AppTheme.inkPrimary,
-                        height: 1.25,
+                        height: 1.22,
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(height: 5),
                     Row(
                       children: [
-                        _buildMiniAvatar(item.avatar, item.nickname, AppTheme.watchBlue),
-                        const SizedBox(width: 5),
+                        const Icon(Icons.schedule_rounded, size: 12.5, color: AppTheme.inkSecondary),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            item.nickname ?? context.tr('匿名观众', 'Viewer'),
+                            dateText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.inkSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        _buildMiniAvatar(item.avatar, item.nickname, AppTheme.inkSecondary),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            item.nickname ?? 'Client',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.inkMuted,
                             ),
                           ),
                         ),
                         const SizedBox(width: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
                           decoration: BoxDecoration(
-                            color: AppTheme.watchBlue,
+                            color: AppTheme.primary,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             _formatPriceShort(item.budget),
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -1823,28 +1605,26 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildCoverImage({String? url, required bool isSupply}) {
+  Widget _buildCoverImage({String? url, required TaskCategoryMeta category}) {
     final fallback = Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: isSupply
-              ? const [Color(0xFFFFEFE8), Color(0xFFFFD8C7)]
-              : const [Color(0xFFEAF1FF), Color(0xFFD2E2FF)],
+          colors: [category.lightBg, category.lightBgEnd],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: Center(
         child: Container(
-          width: 44,
-          height: 44,
+          width: 46,
+          height: 46,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.78),
+            color: Colors.white.withValues(alpha: 0.9),
             shape: BoxShape.circle,
           ),
           child: Icon(
-            isSupply ? Icons.videocam_rounded : Icons.explore_rounded,
-            color: isSupply ? AppTheme.streamCoral : AppTheme.watchBlue,
+            category.icon,
+            color: AppTheme.inkPrimary,
             size: 24,
           ),
         ),
@@ -1953,10 +1733,7 @@ class _MainScreenState extends State<MainScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            errorMsg ??
-                (_isConsumerMode
-                    ? context.tr('附近暂时没有可预约的当地验看员', 'No verified locals nearby yet')
-                    : context.tr('附近暂时没有待接单的验看需求', 'No open verification requests nearby yet')),
+            errorMsg ?? 'No open inspection requests nearby yet',
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 14,
@@ -2110,9 +1887,9 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  // 底部 5 槽位悬浮白胶囊 Dock：[1. 发现] [2. 订单] [+] [4. 消息] [5. 我的]
+  // 底部 5 槽位悬浮白胶囊 Dock：[1. Explore] [2. Orders] [+] [4. Chats] [5. Me]
   Widget _buildFloatingDock() {
-    final primaryColor = AppTheme.rolePrimary(_isConsumerMode);
+    const primaryColor = AppTheme.watchBlue;
 
     return Container(
       height: 66,
@@ -2156,7 +1933,7 @@ class _MainScreenState extends State<MainScreen> {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  gradient: AppTheme.roleGradient(_isConsumerMode),
+                  gradient: AppTheme.roleGradient(true),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(

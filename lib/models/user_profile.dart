@@ -3,7 +3,6 @@ class UserProfilePublic {
   final String username;
   final String? nickname;
   final String? avatar;
-  final int historySuppliesCount;
   final int historyTasksCount;
   final int successfulDealsCount;
 
@@ -12,7 +11,6 @@ class UserProfilePublic {
     required this.username,
     this.nickname,
     this.avatar,
-    this.historySuppliesCount = 0,
     this.historyTasksCount = 0,
     this.successfulDealsCount = 0,
   });
@@ -23,7 +21,6 @@ class UserProfilePublic {
       username: json['username'] ?? '',
       nickname: json['nickname'],
       avatar: json['avatar'],
-      historySuppliesCount: json['history_supplies_count'] ?? 0,
       historyTasksCount: json['history_tasks_count'] ?? 0,
       successfulDealsCount: json['successful_deals_count'] ?? 0,
     );
@@ -35,7 +32,6 @@ class UserProfilePublic {
       'username': username,
       'nickname': nickname,
       'avatar': avatar,
-      'history_supplies_count': historySuppliesCount,
       'history_tasks_count': historyTasksCount,
       'successful_deals_count': successfulDealsCount,
     };
