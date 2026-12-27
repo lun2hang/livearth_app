@@ -630,6 +630,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   userId: user.id,
                   initialNickname: user.nickname ?? user.username,
                   initialAvatar: user.avatar,
+                  order: _order,
                 ),
               ),
             );

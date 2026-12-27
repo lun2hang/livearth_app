@@ -3,6 +3,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class DioClient {
   static final DioClient _instance = DioClient._internal();
+  static const String apiBaseUrl = 'http://127.0.0.1:8080';
+  /// 分享落地页域名（上线后改成你的正式 HTTPS 域名，例如 https://localeyes.app）
+  static const String shareBaseUrl = apiBaseUrl;
   late Dio dio;
 
   factory DioClient() {
@@ -12,7 +15,7 @@ class DioClient {
   DioClient._internal() {
     // 假设 FastAPI 运行在 8080 端口
     // Android 模拟器请将 IP 改为 '10.0.2.2'
-    const String baseUrl = 'http://127.0.0.1:8080';
+    const String baseUrl = apiBaseUrl;
 
     dio = Dio(BaseOptions(
       baseUrl: baseUrl,

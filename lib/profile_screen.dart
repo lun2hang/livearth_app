@@ -19,6 +19,7 @@ import 'call_screen.dart'; // 导入 CallScreen 清理已进入直播间缓存
 import 'services/location_service.dart';
 import 'theme/app_theme.dart';
 import 'l10n/app_lang.dart';
+import 'user_profile_screen.dart';
 
 /// 用户中心页面 (支持独立 push 与底部 Tab 嵌入)
 class ProfileScreen extends StatefulWidget {
@@ -652,14 +653,46 @@ class ProfileScreenState extends State<ProfileScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  _username ?? 'No Nickname',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppTheme.inkPrimary,
+                                InkWell(
+                                  onTap: _userId == null
+                                      ? null
+                                      : () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => UserProfileScreen(
+                                                userId: _userId!,
+                                                initialNickname: _username,
+                                                initialAvatar: _avatarUrl,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            _username ?? 'No Nickname',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppTheme.inkPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 20,
+                                          color: AppTheme.inkMuted,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 if (_email != null && _email!.isNotEmpty) ...[
@@ -672,41 +705,40 @@ class ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ],
                                 const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: (_stripeStatus?.stripeConnectOnboarded == true
-                                            ? AppTheme.successGreen
-                                            : AppTheme.watchBlue)
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        _stripeStatus?.stripeConnectOnboarded == true
-                                            ? Icons.verified_rounded
-                                            : Icons.person_rounded,
-                                        size: 12,
-                                        color: _stripeStatus?.stripeConnectOnboarded == true
-                                            ? AppTheme.successGreen
-                                            : AppTheme.watchBlue,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _stripeStatus?.stripeConnectOnboarded == true
-                                            ? 'Verified Inspector'
-                                            : 'LocalEyes Member',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: _stripeStatus?.stripeConnectOnboarded == true
-                                              ? AppTheme.successGreen
-                                              : AppTheme.watchBlue,
+                                InkWell(
+                                  onTap: _getLocation,
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.location_on_outlined,
+                                          size: 13,
+                                          color: AppTheme.inkMuted,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 3),
+                                        Flexible(
+                                          child: Text(
+                                            _location ?? 'Set location',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppTheme.inkSecondary,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.refresh_rounded,
+                                          size: 12,
+                                          color: AppTheme.inkMuted,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
@@ -785,60 +817,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 12),
               ],
 
-              // [区域 3] 定位 Bento 卡片
-              Material(
-                color: AppTheme.cardBg,
-                borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  onTap: _getLocation,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppTheme.cardBorder),
-                      boxShadow: AppTheme.softCardShadow,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppTheme.canvasBg,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(Icons.my_location_rounded, color: AppTheme.inkPrimary, size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Current Location',
-                                style: TextStyle(fontSize: 12, color: AppTheme.inkSecondary),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _location ?? 'Tap to locate your city',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.inkPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.refresh_rounded, size: 18, color: AppTheme.inkMuted),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // [区域 4] 发单 & 接单对称双入口
+              // [区域 3] 发单 & 接单对称双入口
               GridView.count(
                 shrinkWrap: true,
                 crossAxisCount: 2,

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -391,6 +393,10 @@ class _MainScreenState extends State<MainScreen> {
   Set<Marker> _mapMarkers = {};
   int _markerBuildVersion = 0;
 
+  // 深链唤起监听 (livearth://task/{id} 与 https://<domain>/share/task/{id})
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _deepLinkSub;
+
   @override
   void initState() {
     super.initState();
@@ -402,6 +408,48 @@ class _MainScreenState extends State<MainScreen> {
     _loadCurrentUser();
     _loadFeedData(); // 初始化加载数据
     _initGlobalRTM(); // 尝试启动全局 RTM
+    _initDeepLinks(); // 监听分享深链唤起
+  }
+
+  Future<void> _initDeepLinks() async {
+    try {
+      final initialUri = await _appLinks.getInitialLink();
+      if (initialUri != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _handleIncomingUri(initialUri);
+        });
+      }
+    } catch (e) {
+      debugPrint('⚠️ [DeepLink] getInitialLink failed: $e');
+    }
+
+    _deepLinkSub?.cancel();
+    _deepLinkSub = _appLinks.uriLinkStream.listen(
+      _handleIncomingUri,
+      onError: (Object err) => debugPrint('⚠️ [DeepLink] stream error: $err'),
+    );
+  }
+
+  Future<void> _handleIncomingUri(Uri uri) async {
+    int? taskId;
+    if (uri.scheme == 'livearth' && uri.host == 'task' && uri.pathSegments.isNotEmpty) {
+      taskId = int.tryParse(uri.pathSegments.first);
+    } else if (uri.pathSegments.length >= 3 &&
+        uri.pathSegments[0] == 'share' &&
+        uri.pathSegments[1] == 'task') {
+      taskId = int.tryParse(uri.pathSegments[2]);
+    }
+    if (taskId == null) return;
+
+    final task = await MockAPI.fetchTaskDetail(taskId);
+    if (!mounted) return;
+    if (task == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This inspection request is no longer available.')),
+      );
+      return;
+    }
+    _openTaskDetail(task);
   }
 
   void _onLocaleChanged() {
@@ -413,6 +461,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     AppLang.localeNotifier.removeListener(_onLocaleChanged);
+    _deepLinkSub?.cancel();
     _mapController?.dispose();
     super.dispose();
   }
@@ -689,8 +738,8 @@ class _MainScreenState extends State<MainScreen> {
         final dx = (tappedPt.x - markerPt.x) / dpr;
         final dy = (tappedPt.y - markerPt.y) / dpr;
 
-        if (dx.abs() <= 96 && dy >= -64 && dy <= 14) {
-          final centerDist = (dx * dx) + ((dy + 26) * (dy + 26));
+        if (dx.abs() <= 46 && dy >= -48 && dy <= 14) {
+          final centerDist = (dx * dx) + ((dy + 18) * (dy + 18));
           if (centerDist < bestScore) {
             bestScore = centerDist;
             bestTask = item;
@@ -705,8 +754,9 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  /// 自动缩放地图视野以同时包含自己和列表点位
-  Future<void> _fitMapToMarkers() async {
+  /// 自动缩放地图视野：默认聚焦用户所在城市周边（50km 内），避免全球单把地图拉远到太平洋；
+  /// 当用户点击右上角 Fit All 按钮时可查看全球全部点位。
+  Future<void> _fitMapToMarkers({bool includeGlobal = false}) async {
     if (_mapController == null) return;
 
     final List<LatLng> points = [];
@@ -714,14 +764,17 @@ class _MainScreenState extends State<MainScreen> {
       points.add(_userLatLng!);
     }
     for (final item in _filteredTasks) {
-      points.add(LatLng(item.lat, item.lng));
+      final isLocal = item.distanceKm == null || item.distanceKm! <= 50.0;
+      if (includeGlobal || _userLatLng == null || isLocal) {
+        points.add(LatLng(item.lat, item.lng));
+      }
     }
 
     if (points.isEmpty) return;
 
     if (points.length == 1) {
       await _mapController!.animateCamera(
-        CameraUpdate.newLatLngZoom(points.first, 13.0),
+        CameraUpdate.newLatLngZoom(points.first, 12.0),
       );
       return;
     }
@@ -740,24 +793,23 @@ class _MainScreenState extends State<MainScreen> {
 
     if ((maxLat - minLat).abs() < 0.0005 && (maxLng - minLng).abs() < 0.0005) {
       await _mapController!.animateCamera(
-        CameraUpdate.newLatLngZoom(points.first, 14.0),
+        CameraUpdate.newLatLngZoom(points.first, 13.5),
       );
       return;
     }
 
-    // 为丰富任务气泡预留四周留白，避免点位贴边或被右上角按钮遮挡
     final latSpan = (maxLat - minLat).abs();
     final lngSpan = (maxLng - minLng).abs();
-    final latPad = math.max(latSpan * 0.45, 0.002);
-    final lngPad = math.max(lngSpan * 0.55, 0.003);
+    final latPad = math.max(latSpan * 0.25, 0.003);
+    final lngPad = math.max(lngSpan * 0.25, 0.003);
 
     final bounds = LatLngBounds(
-      southwest: LatLng(minLat - latPad * 0.4, minLng - lngPad * 0.5),
+      southwest: LatLng(minLat - latPad, minLng - lngPad),
       northeast: LatLng(maxLat + latPad, maxLng + lngPad),
     );
     try {
       await _mapController!.animateCamera(
-        CameraUpdate.newLatLngBounds(bounds, 56.0),
+        CameraUpdate.newLatLngBounds(bounds, 48.0),
       );
     } catch (_) {
       await _mapController!.animateCamera(
@@ -1005,30 +1057,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               ),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppTheme.successGreen.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.verified_rounded, size: 14, color: AppTheme.successGreen),
-                    SizedBox(width: 4),
-                    Text(
-                      'GPS Verified',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.successGreen,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              // 方案 A：收进顶栏右上角的圆形搜索小图标
+              // 极简顶栏：只保留圆形搜索按钮
               Material(
                 color: Colors.white,
                 shape: const CircleBorder(),
@@ -1037,14 +1066,14 @@ class _MainScreenState extends State<MainScreen> {
                   customBorder: const CircleBorder(),
                   onTap: _onSearchTap,
                   child: Container(
-                    width: 34,
-                    height: 34,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: AppTheme.cardBorder),
                       boxShadow: AppTheme.softCardShadow,
                     ),
-                    child: Icon(Icons.search_rounded, color: primaryColor, size: 18),
+                    child: Icon(Icons.search_rounded, color: primaryColor, size: 19),
                   ),
                 ),
               ),
@@ -1173,7 +1202,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ),
 
-          // 3. 列表内容（Loading / 空状态 / 2 列 Bento 网格）
+          // 3. 列表内容（Loading / 空状态 / 极简单列横向卡片）
           if (_isLoading)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -1193,13 +1222,7 @@ class _MainScreenState extends State<MainScreen> {
                 16,
                 _pendingOrder != null ? 190 : 120,
               ),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.72,
-                ),
+              sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => _buildTaskBentoCard(validItems[index]),
                   childCount: validItems.length,
@@ -1304,44 +1327,7 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                 },
               ),
-              // 左上角轻潮图例胶囊
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x18000000), blurRadius: 8, offset: Offset(0, 2)),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.circle, size: 8, color: AppTheme.watchBlue),
-                      const SizedBox(width: 4),
-                      const Text(
-                        'You',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(
-                        Icons.circle,
-                        size: 8,
-                        color: AppTheme.watchBlue,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Requests · $itemCount',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // 右上角：查看全部点位 & 收起地图
+              // 右上角：查看全球点位 & 收起地图
               Positioned(
                 top: 10,
                 right: 10,
@@ -1349,9 +1335,9 @@ class _MainScreenState extends State<MainScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildMapControlButton(
-                      icon: Icons.fit_screen_rounded,
-                      tooltip: 'Fit all pins',
-                      onTap: _fitMapToMarkers,
+                      icon: Icons.public_rounded,
+                      tooltip: 'Show all worldwide pins',
+                      onTap: () => _fitMapToMarkers(includeGlobal: true),
                     ),
                     const SizedBox(width: 7),
                     _buildMapControlButton(
@@ -1453,149 +1439,134 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  // 双列 Bento 卡片：需求 (Task) — 突出显示品类图标、标题、日期、距离、价格
+  // 单列极简横向任务卡片（无空灰图块、无重复图标、无溢出）
   Widget _buildTaskBentoCard(Task item) {
     final distText = _formatDistance(item.distanceKm, item.addressText);
-    final category = TaskCategoryMeta.resolve(item.title, item.description);
+    final category = TaskCategoryMeta.resolve(
+      item.title,
+      item.description,
+      category: item.category,
+    );
     final dateText = _formatTaskDate(item.validFrom);
+    final placeLabel = (item.addressText != null && item.addressText!.trim().isNotEmpty)
+        ? item.addressText!.trim()
+        : '';
+    final locationLine = placeLabel.isNotEmpty && placeLabel != distText
+        ? '$distText · $placeLabel'
+        : distText;
 
     return GestureDetector(
       onTap: () => _openTaskDetail(item),
       child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: AppTheme.cardBorder),
           boxShadow: AppTheme.softCardShadow,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // 上半部分：封面图/品类视觉底 + 距离胶囊 + 品类图标徽章
+            // 左侧：有参考图显示缩略图，否则显示干净的品类图标方块
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 52,
+                height: 52,
+                color: AppTheme.canvasBg,
+                child: (item.coverImageUrl != null && item.coverImageUrl!.isNotEmpty)
+                    ? Image.network(
+                        item.coverImageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Icon(
+                          category.icon,
+                          color: AppTheme.inkPrimary,
+                          size: 24,
+                        ),
+                      )
+                    : Icon(
+                        category.icon,
+                        color: AppTheme.inkPrimary,
+                        size: 24,
+                      ),
+              ),
+            ),
+            const SizedBox(width: 12),
+
+            // 中间：完整标题 + 距离地点 + 预约时间与时长
             Expanded(
-              flex: 10,
-              child: Stack(
-                fit: StackFit.expand,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildCoverImage(
-                    url: item.coverImageUrl,
-                    category: category,
-                  ),
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    right: 8,
-                    child: Row(
-                      children: [
-                        _buildFrostedPill(
-                          icon: Icons.location_on_rounded,
-                          iconColor: AppTheme.inkPrimary,
-                          text: distText,
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(category.icon, size: 11, color: AppTheme.inkPrimary),
-                              const SizedBox(width: 3),
-                              Text(
-                                category.label,
-                                style: const TextStyle(
-                                  color: AppTheme.inkPrimary,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.inkPrimary,
+                      letterSpacing: -0.2,
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 13, color: AppTheme.inkMuted),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          locationLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.inkSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      const Icon(Icons.schedule_rounded, size: 12.5, color: AppTheme.inkMuted),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '$dateText · ${item.durationMinutes} min',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.inkSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            // 下半部分：标题 + 预约日期 + 价格
-            Expanded(
-              flex: 10,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.inkPrimary,
-                        height: 1.22,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        const Icon(Icons.schedule_rounded, size: 12.5, color: AppTheme.inkSecondary),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            dateText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.inkSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        _buildMiniAvatar(item.avatar, item.nickname, AppTheme.inkSecondary),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            item.nickname ?? 'Client',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppTheme.inkMuted,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primary,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            _formatPriceShort(item.budget),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+            const SizedBox(width: 10),
+
+            // 右侧：唯一彩色焦点 — 品牌钴蓝价格胶囊
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.primary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _formatPriceShort(item.budget),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),

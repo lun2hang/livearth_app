@@ -91,7 +91,7 @@ class TaskCategoryMeta {
 class MapMarkerHelper {
   static final Map<String, BitmapDescriptor> _cache = {};
 
-  /// 绘制带「品类图标 + 标题 + 日期 + 价格」的丰富地图任务气泡
+  /// 绘制极简 Airbnb 风格紧凑任务胶囊：[品类图标 + 价格]
   static Future<BitmapDescriptor> createTaskBubbleMarker({
     required String title,
     required String dateText,
@@ -101,29 +101,27 @@ class MapMarkerHelper {
     final priceText = price == price.roundToDouble()
         ? '\$${price.toInt()}'
         : '\$${price.toStringAsFixed(1)}';
-    final safeTitle = title.trim().isEmpty ? 'Inspection' : title.trim();
-    final cacheKey = 'TASK_${category.key}_${safeTitle}_${dateText}_$priceText';
+    final cacheKey = 'COMPACT_${category.key}_$priceText';
     if (_cache.containsKey(cacheKey)) {
       return _cache[cacheKey]!;
     }
 
     const double scale = 2.6;
-    const double bubbleH = 42.0;
-    const double pointerH = 6.5;
+    const double pillH = 32.0;
+    const double pointerH = 5.5;
     const double outerPadX = 4.0;
     const double outerPadTop = 2.0;
-    const double innerPadLeft = 7.0;
-    const double innerPadRight = 7.0;
-    const double iconCircleSize = 24.0;
-    const double maxTextWidth = 84.0;
+    const double padLeft = 9.0;
+    const double padRight = 10.0;
+    const double iconSize = 14.0;
+    const double gap = 5.0;
 
-    // 1. 价格文字
     final pricePainter = TextPainter(
       text: TextSpan(
         text: priceText,
         style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11.5,
+          color: AppTheme.primary,
+          fontSize: 13.0,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.2,
         ),
@@ -131,103 +129,56 @@ class MapMarkerHelper {
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
-    final double pricePillW = pricePainter.width + 12.0;
-    const double pricePillH = 22.0;
 
-    // 2. 标题文字（最多 1 行截断）
-    final titlePainter = TextPainter(
-      text: TextSpan(
-        text: safeTitle,
-        style: const TextStyle(
-          color: AppTheme.inkPrimary,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.1,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: maxTextWidth);
-
-    // 3. 日期文字
-    final datePainter = TextPainter(
-      text: TextSpan(
-        text: dateText,
-        style: const TextStyle(
-          color: AppTheme.inkSecondary,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: maxTextWidth);
-
-    final double textColW =
-        (titlePainter.width > datePainter.width ? titlePainter.width : datePainter.width)
-            .clamp(54.0, maxTextWidth);
-
-    final double bubbleW =
-        innerPadLeft + iconCircleSize + 6.0 + textColW + 7.0 + pricePillW + innerPadRight;
-    final double totalW = bubbleW + outerPadX * 2;
-    final double totalH = outerPadTop + bubbleH + pointerH + 5.0;
+    final double pillW = padLeft + iconSize + gap + pricePainter.width + padRight;
+    final double totalW = pillW + outerPadX * 2;
+    final double totalH = outerPadTop + pillH + pointerH + 4.0;
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.scale(scale);
 
-    final bubbleRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(outerPadX, outerPadTop, bubbleW, bubbleH),
-      const Radius.circular(15),
+    final pillRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(outerPadX, outerPadTop, pillW, pillH),
+      const Radius.circular(16),
     );
 
     // 柔和阴影
     canvas.drawRRect(
-      bubbleRect.shift(const Offset(0, 3)),
+      pillRect.shift(const Offset(0, 2.5)),
       Paint()
         ..color = const Color(0x30000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5),
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
     );
 
-    // 白底卡片
-    canvas.drawRRect(bubbleRect, Paint()..color = Colors.white);
+    // 白底圆角胶囊
+    canvas.drawRRect(pillRect, Paint()..color = Colors.white);
 
-    // 柔和中性边框
+    // 柔和描边
     canvas.drawRRect(
-      bubbleRect,
+      pillRect,
       Paint()
         ..color = AppTheme.cardBorder
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
+        ..strokeWidth = 1.2,
     );
 
     // 底部小三角尖角
     final cx = totalW / 2;
-    final bottomY = outerPadTop + bubbleH - 1.0;
+    final bottomY = outerPadTop + pillH - 1.0;
     final triPath = Path()
-      ..moveTo(cx - 6.5, bottomY)
+      ..moveTo(cx - 5.5, bottomY)
       ..lineTo(cx, bottomY + pointerH)
-      ..lineTo(cx + 6.5, bottomY)
+      ..lineTo(cx + 5.5, bottomY)
       ..close();
     canvas.drawPath(triPath, Paint()..color = Colors.white);
 
-    // 左侧中性品类圆形图标（靠图标形状区分品类，避免地图变红绿灯）
-    final iconCenter = Offset(
-      outerPadX + innerPadLeft + iconCircleSize / 2,
-      outerPadTop + bubbleH / 2,
-    );
-    canvas.drawCircle(
-      iconCenter,
-      iconCircleSize / 2,
-      Paint()..color = AppTheme.canvasBg,
-    );
+    // 左侧品类小图标
     final iconPainter = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(category.icon.codePoint),
         style: TextStyle(
-          fontSize: 14,
+          fontSize: iconSize,
           fontFamily: category.icon.fontFamily,
           package: category.icon.fontPackage,
           color: AppTheme.inkPrimary,
@@ -238,31 +189,17 @@ class MapMarkerHelper {
     iconPainter.paint(
       canvas,
       Offset(
-        iconCenter.dx - iconPainter.width / 2,
-        iconCenter.dy - iconPainter.height / 2,
+        outerPadX + padLeft,
+        outerPadTop + (pillH - iconPainter.height) / 2,
       ),
     );
 
-    // 中间：标题 + 日期
-    final textX = outerPadX + innerPadLeft + iconCircleSize + 6.0;
-    final blockH = titlePainter.height + 2.0 + datePainter.height;
-    final titleY = outerPadTop + (bubbleH - blockH) / 2;
-    titlePainter.paint(canvas, Offset(textX, titleY));
-    datePainter.paint(canvas, Offset(textX, titleY + titlePainter.height + 2.0));
-
-    // 右侧：统一品牌钴蓝价格胶囊
-    final pillX = outerPadX + bubbleW - innerPadRight - pricePillW;
-    final pillY = outerPadTop + (bubbleH - pricePillH) / 2;
-    final priceRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(pillX, pillY, pricePillW, pricePillH),
-      const Radius.circular(12),
-    );
-    canvas.drawRRect(priceRect, Paint()..color = AppTheme.primary);
+    // 右侧品牌钴蓝价格
     pricePainter.paint(
       canvas,
       Offset(
-        pillX + (pricePillW - pricePainter.width) / 2,
-        pillY + (pricePillH - pricePainter.height) / 2,
+        outerPadX + padLeft + iconSize + gap,
+        outerPadTop + (pillH - pricePainter.height) / 2,
       ),
     );
 

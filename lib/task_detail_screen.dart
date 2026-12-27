@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'api/dio_client.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geocoding/geocoding.dart';
 import 'user_profile_screen.dart'; // 导入用户Profile视图
@@ -158,6 +160,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
   }
 
+  Future<void> _copyShareLink() async {
+    final shareUrl = '${DioClient.shareBaseUrl}/share/task/${_task.id}';
+    await Clipboard.setData(ClipboardData(text: shareUrl));
+    HapticFeedback.lightImpact();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Share link copied! Paste anywhere to share.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -166,6 +182,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 1,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.ios_share_rounded),
+            tooltip: 'Copy share link',
+            onPressed: _copyShareLink,
+          ),
+        ],
       ),
       backgroundColor: Colors.grey[100],
       body: SingleChildScrollView(

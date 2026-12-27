@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'models/user_profile.dart';
-import 'main.dart'; // 导入 MockAPI
-import 'l10n/app_lang.dart';
+import 'models/order.dart';
+import 'main.dart';
+import 'chat_screen.dart';
+import 'theme/app_theme.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final String userId;
   final String? initialNickname;
   final String? initialAvatar;
+  final OrderWithDetails? order;
 
   const UserProfileScreen({
     super.key,
     required this.userId,
     this.initialNickname,
     this.initialAvatar,
+    this.order,
   });
 
   @override
@@ -20,174 +25,323 @@ class UserProfileScreen extends StatefulWidget {
 }
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
+  final _storage = const FlutterSecureStorage();
   UserProfilePublic? _profile;
+  String? _currentUserId;
   bool _isLoading = true;
+  bool _isOpeningChat = false;
+
+  bool get _isSelf =>
+      _currentUserId != null && _currentUserId == widget.userId;
 
   @override
   void initState() {
     super.initState();
-    _loadProfile();
+    _loadData();
   }
 
-  Future<void> _loadProfile() async {
-    final profile = await MockAPI.fetchUserProfile(widget.userId);
-    if (mounted) {
-      setState(() {
-        _profile = profile;
-        _isLoading = false;
+  Future<void> _loadData() async {
+    final results = await Future.wait([
+      _storage.read(key: 'user_id'),
+      MockAPI.fetchUserProfile(widget.userId),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _currentUserId = results[0] as String?;
+      _profile = results[1] as UserProfilePublic?;
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _openMessage() async {
+    if (_isOpeningChat) return;
+    if (_currentUserId == null || _currentUserId!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in to send messages.')),
+      );
+      return;
+    }
+
+    final targetName =
+        _profile?.nickname ?? widget.initialNickname ?? _profile?.username ?? 'User';
+
+    if (widget.order != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            orderId: widget.order!.id,
+            currentUserId: _currentUserId!,
+            otherUserName: targetName,
+            otherUserId: widget.userId,
+            order: widget.order,
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isOpeningChat = true);
+    try {
+      final orders = await MockAPI.fetchUserOrders();
+      final shared = orders.where((o) {
+        return (o.consumer.id == _currentUserId && o.provider.id == widget.userId) ||
+            (o.provider.id == _currentUserId && o.consumer.id == widget.userId);
+      }).toList();
+
+      if (!mounted) return;
+
+      if (shared.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Accept a request with $targetName to start a verified order chat.'),
+          ),
+        );
+        return;
+      }
+
+      const activeStatuses = {'matched', 'live_start', 'live_end', 'pending_settlement'};
+      shared.sort((a, b) {
+        final aActive = activeStatuses.contains(a.status) ? 0 : 1;
+        final bActive = activeStatuses.contains(b.status) ? 0 : 1;
+        if (aActive != bActive) return aActive.compareTo(bActive);
+        return b.createdAt.compareTo(a.createdAt);
       });
+
+      final targetOrder = shared.first;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            orderId: targetOrder.id,
+            currentUserId: _currentUserId!,
+            otherUserName: targetName,
+            otherUserId: widget.userId,
+            order: targetOrder,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isOpeningChat = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final nickname = _profile?.nickname ?? widget.initialNickname ?? context.tr('未知用户', 'Unknown User');
+    final nickname = _profile?.nickname ?? widget.initialNickname ?? 'LocalEyes User';
     final avatarUrl = _profile?.avatar ?? widget.initialAvatar;
     final username = _profile?.username ?? widget.userId;
+    final joinedYear = _profile?.createdAt?.year;
 
     return Scaffold(
+      backgroundColor: AppTheme.canvasBg,
       appBar: AppBar(
-        title: Text(context.tr('个人主页', 'User Profile')),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 1,
+        title: Text(_isSelf ? 'My Profile' : 'Profile'),
+        backgroundColor: AppTheme.canvasBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
-      backgroundColor: Colors.grey[100],
       body: _isLoading && _profile == null
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
+          : RefreshIndicator(
+              onRefresh: _loadData,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  // [头部区域] 头像、昵称与用户标识
+                  // 头部资料卡
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      color: AppTheme.cardBg,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: AppTheme.cardBorder),
+                      boxShadow: AppTheme.softCardShadow,
                     ),
                     child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 44,
-                          backgroundColor: Colors.grey[200],
-                          backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
-                              ? NetworkImage(avatarUrl)
-                              : null,
-                          child: (avatarUrl == null || avatarUrl.isEmpty)
-                              ? const Icon(Icons.person, size: 44, color: Colors.grey)
-                              : null,
+                        Container(
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppTheme.cardBorder, width: 2),
+                          ),
+                          child: CircleAvatar(
+                            radius: 40,
+                            backgroundColor: AppTheme.canvasBg,
+                            backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
+                                ? NetworkImage(avatarUrl)
+                                : null,
+                            child: (avatarUrl == null || avatarUrl.isEmpty)
+                                ? const Icon(Icons.person_rounded, size: 40, color: AppTheme.inkMuted)
+                                : null,
+                          ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         Text(
                           nickname,
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.inkPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '@$username',
-                          style: TextStyle(
+                          joinedYear != null
+                              ? '@$username · Joined $joinedYear'
+                              : '@$username',
+                          style: const TextStyle(
                             fontSize: 13,
-                            color: Colors.grey[500],
+                            color: AppTheme.inkSecondary,
                           ),
                         ),
+                        if (!_isSelf) ...[
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: _isOpeningChat ? null : _openMessage,
+                              icon: _isOpeningChat
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                              label: const Text(
+                                'Message',
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
-                  // [数据指标统计区] 3 项业务指标展示
+                  // 聚合统计卡片（隐私安全：不展示具体历史订单与地址）
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      color: AppTheme.cardBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.cardBorder),
+                      boxShadow: AppTheme.softCardShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          context.tr("业务统计数据", "Activity Overview"),
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        const Text(
+                          'Activity Overview',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.inkPrimary,
+                          ),
                         ),
-                        const Divider(height: 24),
+                        const SizedBox(height: 16),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem(
-                              icon: Icons.assignment_outlined,
-                              iconColor: Colors.blue,
-                              label: 'Requests',
-                              count: _profile?.historyTasksCount ?? 0,
+                            Expanded(
+                              child: _buildStatTile(
+                                label: 'Inspections',
+                                count: _profile?.completedInspectionsCount ?? 0,
+                                subtitle: 'Completed',
+                              ),
                             ),
-                            Container(width: 1, height: 40, color: Colors.grey[200]),
-                            _buildStatItem(
-                              icon: Icons.verified_rounded,
-                              iconColor: Colors.green,
-                              label: 'Completed',
-                              count: _profile?.successfulDealsCount ?? 0,
+                            Container(
+                              width: 1,
+                              height: 44,
+                              color: AppTheme.cardBorder,
+                            ),
+                            Expanded(
+                              child: _buildStatTile(
+                                label: 'Requests',
+                                count: _profile?.historyTasksCount ?? 0,
+                                subtitle: 'Posted',
+                              ),
                             ),
                           ],
                         ),
                       ],
                     ),
                   ),
+
+                  if (_isSelf) ...[
+                    const SizedBox(height: 12),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        children: [
+                          Icon(Icons.lock_outline_rounded, size: 14, color: AppTheme.inkMuted),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Only summary stats are shown publicly. Your request and inspection details remain private.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.inkMuted,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
     );
   }
 
-  Widget _buildStatItem({
-    required IconData icon,
-    required Color iconColor,
+  Widget _buildStatTile({
     required String label,
     required int count,
+    required String subtitle,
   }) {
     return Column(
       children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: iconColor.withOpacity(0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: iconColor, size: 24),
-        ),
-        const SizedBox(height: 8),
         Text(
-          "$count",
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Colors.grey[800],
+          '$count',
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.inkPrimary,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey[600],
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.inkSecondary,
+          ),
+        ),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppTheme.inkMuted,
           ),
         ),
       ],
