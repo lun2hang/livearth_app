@@ -1,0 +1,49 @@
+{
+  "campaign": "LocalEyes 20s Promo Validation v1",
+  "video_file": "marketing/localeyes_promo_20s.mp4",
+  "created_at": "2026-12-26",
+  "posts": [
+    {
+      "platform": "YouTube Shorts",
+      "url": "https://youtube.com/shorts/fy61StIWGds",
+      "published_at": "2026-12-27",
+      "status": "published",
+      "last_checked_at": ""
+    },
+    {
+      "platform": "X (Twitter)",
+      "url": "https://x.com/edcrfv/status/2137394202623533142",
+      "published_at": "2026-12-27",
+      "status": "published",
+      "last_checked_at": ""
+    },
+    {
+      "platform": "Reddit (r/SideProject)",
+      "url": "https://www.reddit.com/r/SideProject/comments/1yvbll0/built_an_app_to_hire_a_local_for_a_30min/",
+      "published_at": "2026-12-27",
+      "status": "published",
+      "last_checked_at": ""
+    },
+    {
+      "platform": "TikTok",
+      "url": "https://www.tiktok.com/@ticket2012/video/7724196308654886175",
+      "published_at": "2026-12-27",
+      "status": "published",
+      "last_checked_at": ""
+    },
+    {
+      "platform": "Xiaohongshu",
+      "url": "https://www.xiaohongshu.com/explore/6b31dc39000000000a03f910",
+      "published_at": "2026-12-27",
+      "status": "published",
+      "last_checked_at": ""
+    },
+    {
+      "platform": "Facebook",
+      "url": "https://www.facebook.com/reel/1807432283696325/",
+      "published_at": "2026-12-27",
+      "status": "published",
+      "last_checked_at": ""
+    }
+  ]
+}
